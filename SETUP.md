@@ -25,7 +25,7 @@ The owner presses **Deploy to Cloudflare** in the README and approves the GitHub
 
 Check: the site opens and shows the demo.
 
-If changes on GitHub do not reach the site, or Cloudflare says the project is "disconnected from your Git account", the owner opens <https://github.com/settings/installations>, chooses **Configure** next to Cloudflare Workers and Pages, and adds the repository under **Repository access**. Then, in the Worker's **Settings > Builds**, disconnect the repository and connect it again.
+If changes on GitHub do not reach the site, or Cloudflare says the project is "disconnected from your Git account", the owner opens <https://github.com/settings/installations>, chooses **Configure** next to Cloudflare Workers and Pages, and adds the repository under **Repository access** and presses **Save**. The next push then updates the site.
 
 ## 4. The venue
 
