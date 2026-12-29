@@ -4,6 +4,8 @@ Table bookings for restaurants, bars and cafés. Guests pick a time, see which t
 
 ![A guest books a table on a phone, and staff see it on the floor plan on a tablet](docs/splash.png)
 
+**[Try the live demo](https://table-bookings.ehsanr-web.workers.dev)**: book as a guest, then find your booking on the [staff page](https://table-bookings.ehsanr-web.workers.dev/staff). Everything is made up and wiped each night, so please do not enter real details.
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/EMRahman/table-bookings)
 
 ## What you get after pressing the button

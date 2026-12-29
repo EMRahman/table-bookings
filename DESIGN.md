@@ -335,7 +335,7 @@ The arrivals cap and closures are checked inside the same transaction, so simult
 
 **Walk-ins and blocked tables** are ordinary claims made by staff. **Closing the venue** is one `blocked` booking for table `*`, which every new booking checks for. It leaves existing bookings in place and tells staff who to call, and a table cannot reopen when someone cancels during the closure.
 
-The tests run the real Worker against a local D1 database, with simultaneous requests at overlapping joins and times. `npm run simulate` goes further, with hundreds of guests and several staff at once; see the [simulation log](docs/SIMULATIONS.md). Neither has been run on Cloudflare itself yet.
+The tests run the real Worker against a local D1 database, with simultaneous requests at overlapping joins and times. `npm run simulate` goes further, with hundreds of guests and several staff at once; see the [simulation log](docs/SIMULATIONS.md). Neither has been run on Cloudflare itself; the live demo there has only been checked by hand.
 
 ## API
 
@@ -420,7 +420,7 @@ Each business has its own allowance, so one venue's traffic never affects anothe
 
 ## What is next
 
-1. **Try it on Cloudflare:** the deploy button, pull request previews, and the staff login.
+1. **Finish trying it on Cloudflare:** the [demo is live](https://table-bookings.ehsanr-web.workers.dev). The deploy button, pull request previews and staff login are still to be tested.
 2. **Test the agent kit:** give several agents the same plain-English requests and compare the results. Try the embed on a WordPress site.
 3. **Connect payments,** then email, then text.
 4. **First real venue,** then the versioned package.
