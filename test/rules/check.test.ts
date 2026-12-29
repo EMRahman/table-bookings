@@ -56,7 +56,8 @@ describe("the floor plan", () => {
   it("labels every state in words and escapes text", () => {
     const layout = structuredClone(good.layouts.main!);
     layout.features![0]!.label = `<img src=x onerror="1">`;
-    const svg = floorPlanSvg(layout, { states: { A1: "taken", A2: "free" }, selected: ["A2", "A3"], interactive: true });
+    const svg = floorPlanSvg(layout, { states: { A1: "taken", A2: "free" }, selected: ["A2", "A3"], joins: [{ id: "A2+A3", tables: ["A2", "A3"], seats: 8 }], interactive: true });
+    expect(svg).toContain('data-join="A2+A3" tabindex="0" role="button" aria-pressed="true" aria-label="Join tables A2 and A3, seats 8"');
     expect(svg).not.toContain("<img");
     expect(svg).toContain('aria-label="Table A1, seats 4, taken"');
     expect(svg).toContain('class="halo"');

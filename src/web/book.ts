@@ -24,7 +24,7 @@ let date: string | null = null;
 let start: number | null = null;
 let unit: string | null = null;
 let held: Hold | null = null;
-let view: "plan" | "list" = window.innerWidth < 600 ? "list" : "plan";
+let view: "plan" | "list" = "plan";
 let step: "choose" | "details" | "done" = "choose";
 let countdown: ReturnType<typeof setInterval> | undefined;
 let latest = 0;
@@ -159,6 +159,18 @@ function selectUnit(u: Unit): void {
   askToShow($("continue"));
 }
 
+/** Tables this group can only have together say which table they go with: "+ 9 or 11". */
+function joinNotes(states: Map<string, UnitState>, joined: Unit[], selected: Unit | null): Record<string, string> {
+  const notes: Record<string, string> = {};
+  for (const id of new Set(joined.flatMap((u) => u.tables))) {
+    if (states.get(id) === "free") continue;
+    const units = selected?.tables.includes(id) ? [selected] : joined.filter((u) => u.tables.length === 2 && u.tables.includes(id));
+    const others = `+ ${units.flatMap((u) => u.tables.filter((t) => t !== id)).join(selected?.tables.includes(id) ? " + " : " or ")}`;
+    notes[id] = units.length && others.length <= 10 ? others : "Joined";
+  }
+  return notes;
+}
+
 function drawRoom(): void {
   const layout = date && layoutOn(venue, date);
   const states = currentStates();
@@ -166,17 +178,24 @@ function drawRoom(): void {
   $("room").hidden = !layout || isBig;
   if (!layout || isBig) return;
   $("room-title").textContent = start === null ? formatDate(date!) : `${formatDate(date!)}, ${formatTime(start)}`;
-  for (const b of $("views").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  $("view").textContent = view === "plan" ? "Show as a list instead" : "Back to the floor plan";
+  $("view").hidden = !states;
   $("legend").hidden = view === "list";
 
   const units = unitsOf(layout);
   const selected = units.find((u) => u.id === unit) ?? null;
+  const joined = states ? units.filter((u) => u.tables.length > 1 && states.get(u.id) === "free") : [];
+  fill($("joins"), joined.length > 0 && view === "plan" && el("p", {}, `Tables we can join for ${people(party)}: `,
+    ...joined.map((u) => el("button", { type: "button", class: "chip", "data-key": `j${u.id}`, "aria-pressed": String(u.id === unit), onclick: () => selectUnit(u) }, u.tables.join(" + ")))));
   if (!states) fill($("plan"), el("p", { class: "quiet" }, start === null ? "Choose a time to see the tables." : "Loading tables…"));
   else if (view === "plan") {
     const holder = el("div", { class: "plan-holder" });
     // Safe: the layout file is part of this site, and its text is escaped.
-    holder.innerHTML = floorPlanSvg(layout, { states: tableStates(layout, states), selected: selected?.tables, interactive: true });
+    holder.innerHTML = floorPlanSvg(layout, { states: tableStates(layout, states), selected: selected?.tables, joins: joined, notes: joinNotes(states, joined, selected), interactive: true });
     const pick = (e: Event) => {
+      const join = (e.target as Element).closest("[data-join]")?.getAttribute("data-join");
+      const pair = joined.find((u) => u.id === join);
+      if (pair) return selectUnit(pair);
       const id = (e.target as Element).closest("[data-table]")?.getAttribute("data-table");
       if (id) choose(id);
     };
@@ -204,7 +223,7 @@ function drawRoom(): void {
     selected
       ? el("p", {}, el("strong", {}, selected.tables.length > 1 ? `Tables ${selected.tables.join(" + ")}, joined` : `Table ${selected.id}`),
           ` for ${people(party)}, ${formatTime(start!)} to ${formatTime(start! + stayFor(settings, party) - settings.resetMinutes)}`)
-      : el("p", {}, none ? `Nothing is free for ${people(party)} at ${formatTime(start!)}.` : "Choose a free table."),
+      : el("p", {}, none ? `Nothing is free for ${people(party)} at ${formatTime(start!)}.` : view === "plan" && joined.length && !units.some((u) => u.tables.length === 1 && states?.get(u.id) === "free") ? "Choose two tables to join. Tap the + between them." : "Choose a free table."),
     near.length > 0 && !selected && el("p", { class: "near" }, none ? "Try " : "Other times: ",
       ...near.map((s) => el("button", { type: "button", class: "chip", "data-key": `n${s.start}`, onclick: () => { start = s.start; unit = null; warn(""); drawChoices(); drawRoom(); } }, formatTime(s.start)))));
   const button = $("continue") as HTMLButtonElement;
@@ -319,7 +338,7 @@ async function boot(): Promise<void> {
     void run(loadDays);
   });
   $("form").addEventListener("submit", (e) => { e.preventDefault(); void busy($("confirm") as HTMLButtonElement, $("form-problem"), submit); });
-  for (const b of $("views").querySelectorAll("button")) b.addEventListener("click", () => { view = b.dataset.view as typeof view; drawRoom(); });
+  $("view").addEventListener("click", () => { view = view === "plan" ? "list" : "plan"; drawRoom(); $("room").scrollIntoView({ block: "start" }); });
 
   site = await api<SiteStatus>("/api/status");
   $("demo").hidden = !site.demo;

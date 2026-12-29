@@ -51,6 +51,16 @@ footer { margin-top: 32px; color: var(--soft); font-size: 15px; }
 .is-selected .chair { fill: var(--accent); }
 .is-selected :is(.name, .note) { fill: var(--on-accent) !important; stroke: none; }
 .is-selected .hatch { display: none; }
+.bridge { fill: color-mix(in srgb, var(--accent) 30%, #fff); stroke: var(--accent); stroke-width: 3.5; }
+.plus { cursor: pointer; }
+.plus:focus { outline: none; }
+.plus .reach { fill: transparent; }
+.plus .dot { fill: #fff; stroke: var(--accent); stroke-width: 3.5; }
+.plus path { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+.plus:is(:hover, :focus-visible, .is-on) .dot { fill: var(--accent); }
+.plus:is(:hover, :focus-visible, .is-on) path { stroke: var(--on-accent); }
+.plus:focus-visible .dot { stroke-width: 7; }
+.plus.is-on .dot { stroke: #fff; }
 .halo { fill: color-mix(in srgb, var(--accent) 30%, #fff); stroke: var(--accent); stroke-width: 2; }
 .plan-holder { max-width: 470px; }
 .wide .plan-holder { max-width: none; }

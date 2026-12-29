@@ -9,6 +9,8 @@ export interface PlanOptions {
   interactive?: boolean;
   /** Second line on each table; defaults to its state, or its seats when there is none. */
   notes?: Record<string, string>;
+  /** Joins this group can book. Each is drawn as one long table, with a "+" to pick it. */
+  joins?: { id: string; tables: string[]; seats: number }[];
   /** Written into the SVG itself, for use outside a web page. */
   css?: string;
 }
@@ -77,6 +79,20 @@ function table(t: Table, o: PlanOptions): string {
   return `<g class="table ${state ? `is-${state}` : "is-plain"}${selected ? " is-selected" : ""}" data-table="${escapeXml(t.id)}"${attrs}>${chairs(t)}${box("top")}${state === "taken" ? box("hatch") : ""}${words}</g>`;
 }
 
+/** A bridge between two neighbouring tables, and a "+" in the gap for picking the pair. */
+function bridge(a: Table, b: Table): { x: number; y: number; w: number; h: number; cx: number; cy: number } {
+  const across = Math.abs(a.x + a.w / 2 - (b.x + b.w / 2)) > Math.abs(a.y + a.h / 2 - (b.y + b.h / 2));
+  const [p, q] = (across ? a.x < b.x : a.y < b.y) ? [a, b] : [b, a];
+  if (across) {
+    const top = Math.max(p.y, q.y);
+    const h = Math.min(p.y + p.h, q.y + q.h) - top;
+    return { x: p.x + p.w / 2, y: top, w: q.x + q.w / 2 - p.x - p.w / 2, h, cx: (p.x + p.w + q.x) / 2, cy: top + h / 2 };
+  }
+  const left = Math.max(p.x, q.x);
+  const w = Math.min(p.x + p.w, q.x + q.w) - left;
+  return { x: left, y: p.y + p.h / 2, w, h: q.y + q.h / 2 - p.y - p.h / 2, cx: left + w / 2, cy: (p.y + p.h + q.y) / 2 };
+}
+
 export function floorPlanSvg(layout: Layout, options: PlanOptions = {}): string {
   const { width, height } = layout.room;
   const pad = 14;
@@ -98,6 +114,13 @@ export function floorPlanSvg(layout: Layout, options: PlanOptions = {}): string 
     if (!a || !b) return "";
     return `<line class="join" x1="${a.x + a.w / 2}" y1="${a.y + a.h / 2}" x2="${b.x + b.w / 2}" y2="${b.y + b.h / 2}"/>`;
   });
+  const pairs = (options.joins ?? []).filter((j) => j.tables.length === 2).flatMap((j) => {
+    const [a, b] = j.tables.map((id) => byId.get(id));
+    return a && b ? [{ ...j, ...bridge(a, b), on: j.tables.length === options.selected?.length && j.tables.every((t) => options.selected!.includes(t)) }] : [];
+  });
+  const bridges = pairs.map((j) => `<rect class="bridge" x="${j.x}" y="${j.y}" width="${j.w}" height="${j.h}"/>`);
+  const pluses = pairs.map((j) => `<g class="plus${j.on ? " is-on" : ""}" data-join="${escapeXml(j.id)}"${options.interactive ? ` tabindex="0" role="button" aria-pressed="${j.on}" aria-label="Join tables ${escapeXml(j.tables.join(" and "))}, seats ${j.seats}"` : ""}>`
+    + `<circle class="reach" cx="${j.cx}" cy="${j.cy}" r="30"/><circle class="dot" cx="${j.cx}" cy="${j.cy}" r="17"/><path d="M${j.cx - 8} ${j.cy}h16M${j.cx} ${j.cy - 8}v16"/></g>`);
   const picked = layout.tables.filter((t) => options.selected?.includes(t.id));
   const halo = picked.length < 2 ? "" : (() => {
     const x = Math.min(...picked.map((t) => t.x)) - 7;
@@ -110,5 +133,5 @@ export function floorPlanSvg(layout: Layout, options: PlanOptions = {}): string 
     + (options.css ? `<style>${options.css}</style>` : "")
     + `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch-line" x1="0" y1="0" x2="0" y2="9"/></pattern></defs>`
     + `<rect class="room" x="0" y="0" width="${width}" height="${height}"/>`
-    + features.join("") + links.join("") + halo + layout.tables.map((t) => table(t, options)).join("") + `</svg>`;
+    + features.join("") + links.join("") + bridges.join("") + halo + layout.tables.map((t) => table(t, options)).join("") + pluses.join("") + `</svg>`;
 }

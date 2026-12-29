@@ -236,7 +236,7 @@ The script adds an iframe and adjusts its height to fit. An iframe means the web
 
 - **Matching the look:** colour and font come from `website` in `settings.json`.
 - **Allowed sites only:** pages load only inside the addresses in `embedOn`, set through the `frame-ancestors` security header. Staff pages can never be embedded.
-- **Narrow spaces:** below about 600 px wide, it opens with the list view instead of the floor plan.
+- **Narrow spaces:** the floor plan comes first at every width, with the list one tap away.
 - **View or cancel links** open the booking address directly, so they work even if the website changes.
 - **Deposits:** Stripe's hosted payment page does not run inside an iframe, so it opens as a full page and then returns the guest to a confirmation.
 
@@ -259,7 +259,7 @@ All of these live in `venue/`.
 ## What the guest sees
 
 1. **Choose a party size, date and time.** The next 14 days, showing how full each one is. Fixed sittings read "19:00, 28 of 44 seats taken"; flexible venues show a row of start times.
-2. **Choose a table.** The floor plan for that time, with nearby times one tap away. A table is free only if it is free for the whole stay. Tables are free, taken or too small/large for the party, shown by label and pattern as well as colour. When a party needs a join, tapping one table highlights the whole joined group. A list view offers the same choices for screen readers and small phones.
+2. **Choose a table.** The floor plan for that time, with nearby times one tap away. A table is free only if it is free for the whole stay. Tables are free, taken or too small/large for the party, shown by label and pattern as well as colour. When a party needs a join, the tables are drawn as one long table with a + between them. Tapping the +, either table or the pair's button above the plan picks both. The plan is the main view; a link underneath shows the same choices as a list.
 3. **Enter details.** Name, phone, optional email and notes, with a 10-minute countdown. Choosing a different table swaps the hold in one step, so the guest never loses the first table unless the second is secured.
 4. **Confirmed.** A short reference such as `K7QF2M`, a private link to view or cancel, and an "Add to calendar" file containing that link.
 
