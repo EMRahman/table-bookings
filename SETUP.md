@@ -25,6 +25,8 @@ The owner presses **Deploy to Cloudflare** in the README and approves the GitHub
 
 Check: the site opens and shows the demo.
 
+If changes on GitHub do not reach the site, or Cloudflare says the project is "disconnected from your Git account", the owner opens <https://github.com/settings/installations>, chooses **Configure** next to Cloudflare Workers and Pages, and adds the repository under **Repository access**.
+
 ## 4. The venue
 
 Ask for the room (a photo or sketch is fine), hours, length of stay, and which tables can be pushed together. Fill in `venue/` following [AGENTS.md](AGENTS.md). Run `npm run check`, show them the picture from `npm run preview`, and open a pull request.
