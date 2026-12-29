@@ -59,7 +59,7 @@ npm test && npm run typecheck
 
 Results of past simulations are in the [simulation log](docs/SIMULATIONS.md).
 
-To deploy without the button: `npx wrangler d1 create table-bookings`, put the ID it prints in `wrangler.jsonc`, then `npm run deploy`.
+To deploy without the button: `npx wrangler d1 create table-bookings`, replace the `database_id` in `wrangler.jsonc` with the ID it prints, then `npm run deploy`. Or connect your copy of the repository to a Worker named `table-bookings` in Cloudflare, with `npm run deploy` as the deploy command, and every push to `main` updates the site.
 
 ## Adding it to a website
 
