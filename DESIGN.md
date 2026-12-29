@@ -31,7 +31,7 @@ It starts comfortably on Cloudflare's free tier: one Worker, one D1 database and
 | 10-minute hold while entering details | | Minimum spend, for bars |
 | Confirmation page, calendar file, cancel link | | The booking system as a versioned package |
 | Deposit rules by date, weekday or group size | | |
-| Staff page: today's bookings, walk-ins, moving, blocking tables, closing | | |
+| Staff page: the live room first, then today's bookings; walk-ins, moving, blocking tables, closing | | |
 | Demo mode with made-up bookings | | |
 
 ## How venues differ
@@ -420,7 +420,7 @@ Each business has its own allowance, so one venue's traffic never affects anothe
 
 ## What is next
 
-1. **Finish trying it on Cloudflare:** the [demo is live](https://table-bookings.ehsanr-web.workers.dev). The deploy button, pull request previews and staff login are still to be tested.
+1. **Finish trying it on Cloudflare:** the [demo is live](https://table-bookings.ehsanr-web.workers.dev). The deploy button was tested from start to finish on 29 December 2026. Pull request previews and the staff login are still to be tested.
 2. **Test the agent kit:** give several agents the same plain-English requests and compare the results. Try the embed on a WordPress site.
 3. **Connect payments,** then email, then text.
 4. **First real venue,** then the versioned package.
