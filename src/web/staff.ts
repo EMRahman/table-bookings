@@ -118,14 +118,17 @@ function drawPlan(): void {
   fill($("at"), ...list.map((t) => el("option", { value: t, selected: t === at }, formatTime(t))));
   const states: Record<string, "free" | "taken"> = {};
   const notes: Record<string, string> = {};
+  const seated: string[] = [];
   for (const t of layout.tables) {
     const b = bookings.find((x) => live(x) && (x.unit === "*" || x.unit.split("+").includes(t.id)) && overlaps([x.start, x.end], at, at + BLOCK));
     states[t.id] = b ? "taken" : "free";
+    if (b?.status === "seated") seated.push(t.id);
     const next = bookings.filter((x) => live(x) && x.start > at && (x.unit === "*" || x.unit.split("+").includes(t.id))).sort((x, y) => x.start - y.start)[0];
     notes[t.id] = b ? (b.status === "blocked" ? "Blocked" : b.status === "seated" ? `To ${formatTime(b.end)}` : `Due ${formatTime(b.start)}`) : next ? `Till ${formatTime(next.start)}` : "Free";
   }
   const holder = el("div", { class: "plan-holder" });
   holder.innerHTML = floorPlanSvg(layout, { states, notes, selected: unit ? unit.split("+") : [], interactive: true });
+  for (const id of seated) holder.querySelector(`[data-table="${CSS.escape(id)}"]`)?.classList.add("is-seated");
   const pick = (e: Event) => {
     const id = (e.target as Element).closest("[data-table]")?.getAttribute("data-table");
     if (!id) return;
@@ -137,6 +140,17 @@ function drawPlan(): void {
   holder.addEventListener("click", pick);
   holder.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
   fill($("plan"), holder);
+  drawChosen();
+}
+
+/** The bookings on the table that was tapped, beside the plan, so nobody has to scroll. */
+function drawChosen(): void {
+  if (!unit || mode === "move") return fill($("chosen"));
+  const tables = unit.split("+");
+  const list = bookings.filter((b) => live(b) && (b.unit === "*" || b.unit.split("+").some((t) => tables.includes(t)))).sort((a, b) => a.start - b.start);
+  fill($("chosen"),
+    el("h2", {}, `Table ${tables.join(" + ")}`),
+    list.length ? el("ul", {}, ...list.map((b) => card(b))) : el("p", { class: "quiet" }, "No bookings on this day."));
 }
 
 const field = (label: string, input: HTMLElement) => el("label", {}, el("span", {}, label), input);
@@ -161,28 +175,29 @@ function drawForm(force = false): void {
   const layout = layoutOn(venue, date);
   if (!layout) return fill($("panel"));
   const units = unitsOf(layout);
-  const table = el("select", { name: "unit", "data-key": "unit", required: true, onchange: (e: Event) => { unit = (e.target as HTMLSelectElement).value; drawPlan(); drawnForm = JSON.stringify([mode, date, at, unit, moving?.id]); } },
+  // Made afresh each time: one element cannot sit in two forms.
+  const table = () => el("select", { name: "unit", "data-key": "unit", required: true, onchange: (e: Event) => { unit = (e.target as HTMLSelectElement).value; drawPlan(); drawnForm = JSON.stringify([mode, date, at, unit, moving?.id]); } },
     el("option", { value: "" }, "Choose, or tap the plan"),
     ...units.map((u) => el("option", { value: u.id, selected: u.id === unit }, `${u.tables.join(" + ")} (seats ${u.seats})`)));
   const text = (name: string, attrs = {}) => el("input", { name, value: typed[name] ?? "", "data-key": name, ...attrs });
   const problem = el("p", { class: "problem", role: "alert" });
   const save = el("button", { class: "button primary" }, { add: "Add", block: "Block table", close: "Close the venue", move: "Move booking" }[mode]) as HTMLButtonElement;
   const longest = Math.max(...settings.stay.map((s) => s.minutes));
-  const fields: Record<Mode, HTMLElement[]> = {
-    add: [
-      field("Time", timeSelect("start", at)), field("Guests", text("party", { type: "number", min: 1, max: 200, value: typed.party || 2, required: true })), field("Table", table),
+  const fields: Record<Mode, () => HTMLElement[]> = {
+    add: () => [
+      field("Time", timeSelect("start", at)), field("Guests", text("party", { type: "number", min: 1, max: 200, value: typed.party || 2, required: true })), field("Table", table()),
       field("Stay", el("select", { name: "minutes" }, el("option", { value: "" }, "Usual length"), ...Array.from({ length: longest / BLOCK }, (_, i) => (i + 1) * BLOCK).map((m) => el("option", { value: m }, `${Math.floor(m / 60) ? `${Math.floor(m / 60)} h ` : ""}${m % 60 ? `${m % 60} min` : ""}`)))),
       field("Name", text("name", { placeholder: "Walk-in", maxlength: 80 })), field("Phone", text("phone", { type: "tel" })), field("Notes", text("notes", { maxlength: 500 })),
       el("label", { class: "tick" }, el("input", { type: "checkbox", name: "seated", checked: date === today }), el("span", {}, "They are here now")),
     ],
-    block: [field("Table", table), field("From", timeSelect("start", at)), field("Until", timeSelect("end", at + stayFor(settings, 2), longest)), field("Reason", text("reason", { placeholder: "Broken leg", maxlength: 80 }))],
-    close: [field("From", timeSelect("start", at)), field("Until", timeSelect("end", times().at(-1)!, longest)), field("Reason", text("reason", { placeholder: "Private party", maxlength: 80 }))],
-    move: [field("Date", el("input", { type: "date", name: "date", value: date, min: today, required: true })), field("Time", timeSelect("start", moving?.start ?? at)), field("Table", table)],
+    block: () => [field("Table", table()), field("From", timeSelect("start", at)), field("Until", timeSelect("end", at + stayFor(settings, 2), longest)), field("Reason", text("reason", { placeholder: "Broken leg", maxlength: 80 }))],
+    close: () => [field("From", timeSelect("start", at)), field("Until", timeSelect("end", times().at(-1)!, longest)), field("Reason", text("reason", { placeholder: "Private party", maxlength: 80 }))],
+    move: () => [field("Date", el("input", { type: "date", name: "date", value: date, min: today, required: true })), field("Time", timeSelect("start", moving?.start ?? at)), field("Table", table())],
   };
   const form = el("form", {},
     mode === "move" && moving && el("p", {}, `Moving ${moving.name ?? moving.ref}, ${moving.party} guests, from table ${moving.unit} at ${formatTime(moving.start)}.`),
     mode === "close" && el("p", {}, "Stops new bookings. Anyone already booked stays booked until you move or cancel them."),
-    ...fields[mode], problem,
+    ...fields[mode](), problem,
     el("div", { class: "actions" }, save, mode === "move" && el("button", { type: "button", class: "button", onclick: () => { moving = null; mode = "add"; unit = ""; draw(); } }, "Stop moving")));
   form.addEventListener("submit", (e) => {
     e.preventDefault();

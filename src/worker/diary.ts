@@ -31,6 +31,17 @@ export async function fillDemo(db: D1Database, from: string, now: number): Promi
   await addMadeUp(db, bookings, (b) => depositFor(settings, b.date, b.party)?.totalMinor ?? 0, now);
 }
 
+/** A brand-new demo is filled by its first visitor, whichever page they open. */
+export async function fillEmptyDemo(env: Env, today: string, now: number): Promise<void> {
+  if (!env.DB || !isDemo(env)) return;
+  if ((await activeBetween(env.DB, today, addDays(today, DEMO_DAYS - 1), now)).length) return;
+  try {
+    await fillDemo(env.DB, today, now);
+  } catch (error) {
+    console.log("Made-up bookings were already there", String(error)); // two visitors at once
+  }
+}
+
 /** With no database (pull request previews) this is made up, so nothing real is ever read. */
 async function entries(env: Env, from: string, days: number, now: number): Promise<Entry[]> {
   if (!env.DB) return madeUpEntries(from, days);
@@ -64,11 +75,7 @@ const fits = (layout: Layout, day: DayAvailability, start: number, party: number
 export async function daySummaries(env: Env, from: string, days: number, party: number, now: number, local: VenueNow): Promise<DaySummary[]> {
   let rows = await entries(env, from, days, now);
   if (!rows.length && env.DB && isDemo(env) && from <= local.date) {
-    try {
-      await fillDemo(env.DB, from, now);
-    } catch (error) {
-      console.log("Made-up bookings were already there", String(error)); // two visitors at once
-    }
+    await fillEmptyDemo(env, from, now);
     rows = await entries(env, from, days, now);
   }
   const byDate = Map.groupBy(rows, (r) => r.service_date);

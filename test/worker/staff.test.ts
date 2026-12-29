@@ -126,6 +126,14 @@ describe("running the day", () => {
     expect(day.body.bookings[0].needsTable).toBe(true);
     expect((await call(`/api/staff/bookings/${b.id}/move`, { body: { date: FRI, start: 1140, unit: "11+12" } })).body.booking.needsTable).toBe(false);
   });
+  it("shows made-up bookings in a brand-new demo, even if staff open it first, but never on a real venue", async () => {
+    await db.prepare("DELETE FROM bookings").run();
+    expect((await call(`/api/staff/day/${FRI}`)).body.bookings.length).toBeGreaterThan(0);
+    await db.prepare("DELETE FROM table_claims").run();
+    await db.prepare("DELETE FROM bookings").run();
+    await call(`/api/staff/day/${FRI}`, { env: live });
+    expect((await db.prepare("SELECT count(*) AS n FROM bookings").first<{ n: number }>())!.n).toBe(0);
+  });
   it("finds a booking by name, phone or reference", async () => {
     await call("/api/availability?days=14"); // adds the made-up bookings
     const { results } = await db.prepare("SELECT name, phone, ref FROM bookings WHERE demo = 1 LIMIT 1").all<{ name: string; phone: string; ref: string }>();

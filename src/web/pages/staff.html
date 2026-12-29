@@ -21,16 +21,26 @@
   </div>
   <p id="problem" class="problem" role="alert"></p>
   <div id="found"></div>
-  <div class="columns {{shape}}">
-    <main><h1 id="day-title">{{name}}</h1><p id="totals"></p><div id="list"><p class="quiet">Loading…</p></div></main>
-    <section class="floor">
-      <div class="floor-head"><h2>The room at</h2><select id="at" aria-label="Time"></select></div>
-      <div id="plan"></div>
-      <div id="modes" role="group" aria-label="What to do"><button type="button" class="small" data-mode="add">Add guests</button><button type="button" class="small" data-mode="block">Block a table</button><button type="button" class="small" data-mode="close">Close</button></div>
-      <p id="result" role="status"></p>
-      <div id="panel"></div>
+  <main>
+    <div class="day-head">
+      <div><h1 id="day-title">{{name}}</h1><p id="totals"></p></div>
+      <label class="floor-time"><span>The room at</span><select id="at"></select></label>
+    </div>
+    <section class="floor {{shape}}" aria-label="The room">
+      <div>
+        <div id="plan"></div>
+        <p class="key"><span class="key-seated">Seated</span><span class="key-due">Booked</span><span class="key-free">Free</span></p>
+      </div>
+      <div class="side">
+        <div id="chosen"></div>
+        <div id="modes" role="group" aria-label="What to do"><button type="button" class="small" data-mode="add">Add guests</button><button type="button" class="small" data-mode="block">Block a table</button><button type="button" class="small" data-mode="close">Close</button></div>
+        <p id="result" role="status"></p>
+        <div id="panel"></div>
+      </div>
     </section>
-  </div>
+    <h2 class="list-head">Bookings</h2>
+    <div id="list"><p class="quiet">Loading…</p></div>
+  </main>
 </div>
 </body>
 </html>

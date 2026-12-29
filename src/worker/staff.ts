@@ -6,6 +6,7 @@ import { venue } from "../generated/venue.ts";
 import { isDemo, type Env } from "./env.ts";
 import { json, Problem, readBody, text, whole } from "./http.ts";
 import { requireStaff, type Staff } from "./access.ts";
+import { fillEmptyDemo } from "./diary.ts";
 import { siteStatus } from "./guest.ts";
 import { notify } from "./notify.ts";
 import { refund } from "./payments.ts";
@@ -136,6 +137,7 @@ export async function staffApi(request: Request, env: Env, path: string, now: nu
     const day = /^\/api\/staff\/day(?:\/([\d-]+))?$/.exec(path);
     if (day) {
       const shown = day[1] ?? today;
+      await fillEmptyDemo(env, today, now);
       if (!isDate(shown)) throw new Problem(400, "bad_request", "Please check the date.");
       const { results } = await db.prepare(`SELECT * FROM bookings WHERE service_date = ? AND (status IN ('completed','no_show','cancelled') OR ${ACTIVE}) ORDER BY start_min, unit_id`)
         .bind(shown, now).all<Row>();
