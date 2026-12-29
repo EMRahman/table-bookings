@@ -40,7 +40,7 @@ All on 29 December 2026, on one Mac, with Node 26.11.1 and Wrangler 4.177.0. The
 | 7 | 250 | 25 | 143 / 139 / 136 | 4,554 | 165 / 154 / 222 ms | None |
 
 - **Rush:** exactly 1 of the 50 guests got the table, in all 21 rushes (three venues, seven runs).
-- **Per-visitor limit:** 40 of the 60 rapid requests were turned away, every time.
+- **Per-visitor limit:** it stepped in every time. In the four runs where the exact figure was kept (1, 3, 4 and 7), 40 of the 60 rapid requests were turned away at each venue.
 - **Guests who did not book** mostly found nothing free, because most of them want the same few days. The rest were refused correctly, walked away or backed out of paying.
 - **"Booked"** includes guests who cancelled afterwards.
 
