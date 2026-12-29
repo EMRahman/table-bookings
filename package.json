@@ -13,6 +13,8 @@
     "build": "node scripts/build.ts",
     "check": "node scripts/check.ts",
     "preview": "node scripts/preview.ts",
+    "splash": "node scripts/splash.ts",
+    "simulate": "node scripts/simulate.ts",
     "use-example": "node scripts/use-example.ts",
     "check:bookings": "node scripts/check-bookings.ts",
     "deploy": "node scripts/check.ts && node scripts/check-bookings.ts && wrangler deploy",

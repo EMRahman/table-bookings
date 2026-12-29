@@ -44,8 +44,8 @@ function draw(b: GuestBooking, refundable: boolean, id: string, secret: string, 
     b.status === "confirmed" && el("div", { class: "actions" }, calendarButton(b, location.href), copyButton(location.href),
       el("button", { type: "button", class: "button", onclick: () => { sure.hidden = false; } }, "Cancel booking")),
     sure, problem,
-    b.status !== "confirmed" && b.status !== "seated" && el("p", {}, el("a", { class: "button primary", href: "/" }, "Book a table")),
+    b.status !== "confirmed" && b.status !== "seated" && el("p", {}, el("a", { class: "button primary", href: "/#book" }, "Book a table")),
     stubMessages(messages)));
 }
 
-boot().catch((error: Error) => fill($("main"), el("p", { class: "problem", role: "alert" }, error.message), el("p", {}, el("a", { class: "button", href: "/" }, "Book a table"))));
+boot().catch((error: Error) => fill($("main"), el("p", { class: "problem", role: "alert" }, error.message), el("p", {}, el("a", { class: "button", href: "/#book" }, "Book a table"))));

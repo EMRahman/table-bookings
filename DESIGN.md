@@ -2,33 +2,37 @@
 
 Table bookings for restaurants, bars and cafés. Runs free on Cloudflare and embeds in your own website.
 
-Status: proposal, nothing built. Cloudflare limits checked against their docs on 29 December 2026.
+Status: working proof of concept. Booking, the staff page, deposit rules and the deploy kit are built and tested locally. Card payment, texts and emails are stand-ins. Cloudflare limits were checked against their docs on 29 December 2026.
+
+This explains how it works and why. To use it, start with [README.md](README.md). To set up a real venue, see [SETUP.md](SETUP.md).
 
 ## Summary
 
 A booking system for anywhere that reserves tables: restaurants, bars, cafés and pubs. Each business deploys its own copy to its own Cloudflare account, and changes its tables, hours and rules by asking a coding agent such as Claude Code. Guests pick a date and time, see which tables are free on a live floor plan, much like choosing cinema seats, then enter a name and phone number. There is no guest account.
 
-The first venue is an example 50-seat restaurant with fixed 2-hour evening sittings. Others can use flexible start times instead; only the settings files differ.
+The demo venue is a 44-seat restaurant with fixed 2-hour evening sittings, drawn from a real floor plan. Others can use flexible start times instead; only the settings files differ.
 
 It starts comfortably on Cloudflare's free tier: one Worker, one D1 database and a static front end. What costs money later is **confirmation emails** (Cloudflare only sends to arbitrary recipients on the $5/month plan), **text messages** (charged per message by any provider) and payment fees on deposits.
 
-**First location:** Windsor, UK. Timezone `Europe/London`, prices in GBP (stored in pence), UK phone numbers saved in `+44` form, and UK GDPR for personal data.
+**Set up for the UK first.** Timezone `Europe/London`, prices in GBP (stored in pence), UK phone numbers saved in `+44` form, and UK GDPR for personal data.
 
-**One copy, one venue.** A business with two sites deploys twice. There is no central service for you to run, no shared guest data, and each business has its own free allowance and its own Stripe account. The cost is that you cannot see or fix a business's copy yourself, so updates have to be easy for them to take (see "Updates").
+**One copy, one venue.** A business with two sites deploys twice. There is no central service to run, no shared guest data, and each business has its own free allowance and its own Stripe account. The cost is that nobody can see or fix a business's copy from outside, so updates have to be easy to take (see "Updates").
 
 **Not a marketplace.** OpenTable also has a public directory where diners search across venues. One could be added later by reading each venue's public availability, but attracting venues and diners is the hard part, not the software.
 
 ## Scope
 
-| Version 1 | Later |
-|---|---|
-| Embed in the business's own website, or link to it | Ready-made plugins for WordPress and similar |
-| Deploy button, settings files, agent instructions | Drag-and-drop floor plan editor |
-| Browse availability by date and time | Deposits (designed below, phase 2) |
-| Pick a table, or joined tables, on a floor plan | Email and text confirmation (phase 3) |
-| 10-minute hold while entering details | Waiting list, reminders |
-| Confirmation page, calendar file, cancel link | Public directory of venues |
-| Staff page: today's bookings, walk-ins, blocking tables | Minimum spend, for bars |
+| Built | Stand-in | Later |
+|---|---|---|
+| Embed in the business's own website, or link to it | Card payment for deposits | Ready-made plugins for WordPress and similar |
+| Deploy button, settings files, agent instructions | Texts and emails | Drag-and-drop floor plan editor |
+| Browse availability by date and time | | Waiting list, reminders |
+| Pick a table, or joined tables, on a floor plan | | Public directory of venues |
+| 10-minute hold while entering details | | Minimum spend, for bars |
+| Confirmation page, calendar file, cancel link | | The booking system as a versioned package |
+| Deposit rules by date, weekday or group size | | |
+| Staff page: today's bookings, walk-ins, moving, blocking tables, closing | | |
+| Demo mode with made-up bookings | | |
 
 ## How venues differ
 
@@ -41,43 +45,47 @@ It starts comfortably on Cloudflare's free tier: one Worker, one D1 database and
 | Closes for booking | 1 h before | 30 min before | 15 min before |
 | Tables kept for walk-ins | None | Half | Most |
 
-The figures are starting points for each venue to change. The starter includes all three as ready-made examples to copy. Bar stools are modelled as small groups, such as a pair of stools, and booked like tables. Tables kept for walk-ins show as "walk-in only".
+The figures are starting points for each venue to change. All three are in `examples/`, ready to copy. Bar stools are modelled as small groups, such as a pair of stools, and booked like tables. Tables kept for walk-ins show as "walk-in only".
 
-## Example room: 50 seats, 14 tables
+## The demo room: 44 seats, 14 tables
 
-| Tables | Shape | Seats each | Total |
-|---|---|---|---|
-| A1–A3, B1–B3 | Rectangular, 2 per long side | 4 | 24 |
-| R2, R3 | Round | 4 | 8 |
-| R1 | Large round | 8 | 8 |
-| W1–W5 | Small, by the window | 2 | 10 |
-| **14 tables** | | | **50** |
+| Tables | Seats each | Total |
+|---|---|---|
+| 1, 2, 5, 6, 7, 9, 11, 12 | 4 | 32 |
+| 3, 4, 8, 10, 14, 15 | 2 | 12 |
+| **14 tables** | | **44** |
+
+There is no table 13. The layout is in `venue/layouts/main.json`.
 
 ```
- ================== window ====================
-   [W1]=[W2]      [W3]=[W4]      [W5]
-
-   [ A1 ]=[ A2 ]=[ A3 ]            .------.
-                                  (   R1   )
-                                  (  8 top )
-   [ B1 ]=[ B2 ]=[ B3 ]            '------'
-
-        ( R2 )        ( R3 )
- ----------------- entrance -------------------
-                               "=" can be joined
+                                 [ 12 ]
+              [ 15 ]               =
+                                 [ 11 ]
+              [ 14 ]               =
+   [ 5 ]                         [ 10 ]
+     =                             =
+   [ 4 ]                         [ 9  ]
+     =
+   [ 3 ]                         [ 8  ]
+    (o)                            =
+   [ 2 ]                         [ 7  ]
+                                  (o)
+   [ 1 ]                         [ 6  ]
+ ------------------------------------------
+        "=" can be joined     (o) pillar
 ```
 
-**Joined tables.** Rectangular tables are pushed together end to end, so no seats are lost. Round tables never join.
+**Joined tables.** Tables are pushed together end to end, so no seats are lost. Round tables never join.
 
 | Join | Seats | Party size |
 |---|---|---|
-| W1+W2, W3+W4 | 4 | 3–4 |
-| A1+A2, A2+A3, B1+B2, B2+B3 | 8 | 5–8 |
-| A1+A2+A3, B1+B2+B3 | 12 | 9–12 |
+| 3+4 | 4 | 3–4 |
+| 4+5, 7+8, 9+10, 10+11 | 6 | 5–6 |
+| 11+12 | 8 | 7–8, relaxed to 5–8 |
 
-That makes 22 bookable units: 14 single tables and 8 joins. Each join is listed explicitly with its own capacity, rather than worked out from coordinates. If your real tables lose seats when joined, you change one number.
+That makes 20 bookable units: 14 single tables and 6 joins. Each join is listed explicitly with its own capacity, rather than worked out from coordinates. If tables lose seats when joined, one number changes.
 
-The floor plan is a file in the business's repository. The next section covers how it is changed.
+`examples/restaurant` is a larger room of 50 seats, with round tables, joins of three and a summer terrace.
 
 ## Changing the venue with a coding agent
 
@@ -91,11 +99,11 @@ venue/                    the agent edits only this folder
 AGENTS.md                 instructions for any coding agent
 SETUP.md                  first-time setup, written for an agent to follow
 CLAUDE.md                 one line that loads AGENTS.md
-package.json              pins the version of the booking system
+package.json              commands, and later the version of the booking system
 wrangler.jsonc            Cloudflare setup
 ```
 
-`venue/settings.json`:
+`venue/settings.json`, as an example:
 
 ```json
 {
@@ -119,11 +127,16 @@ wrangler.jsonc            Cloudflare setup
   "layouts": [
     { "from": "2027-01-01", "use": "main" },
     { "from": "2027-05-01", "use": "summer" }
+  ],
+  "keepDetailsDays": 30,
+  "depositRefundHours": 24,
+  "deposits": [
+    { "name": "Royal Ascot", "perPersonMinor": 500, "dates": ["2027-06-15", "2027-06-16"] }
   ]
 }
 ```
 
-`venue/layouts/main.json`, shortened to three tables:
+A layout file, shortened to three tables:
 
 ```json
 {
@@ -143,7 +156,7 @@ wrangler.jsonc            Cloudflare setup
 }
 ```
 
-`party` is the group size allowed; `quietParty` is the relaxed range once no table for 2 is free.
+`party` is the group size allowed; `quietParty` is the relaxed range once no table meant for that size is free. `walkInOnly` keeps a table off the website. Every field is described in `schema/`.
 
 **The agent's loop**
 
@@ -161,7 +174,7 @@ wrangler.jsonc            Cloudflare setup
 - Times not in 15-minute steps, stays that run into the next fixed sitting, or a layout date with no layout
 - A summary of what changed, to spot a slip such as losing half the seats
 
-**Existing bookings are protected.** Each booking stores its own table and times, so new hours or stay lengths never alter it. The deploy step also compares the new files with future bookings and stops if one would lose its table, listing booking references and dates but no guest details. The fix is to start the new layout later or have staff move those bookings first. A booking made in the moments between check and deploy keeps its claim and appears on the staff page as "needs a table".
+**Existing bookings are protected.** Each booking stores its own table and times, so new hours or stay lengths never alter it. The deploy step also compares the new files with future bookings and stops if one would lose its table, listing booking references and dates but no guest details. This needs permission to read the database, which automatic builds may not have; without it, the step warns and carries on. The fix is to start the new layout later or have staff move those bookings first. A booking made in the moments between check and deploy keeps its claim and appears on the staff page as "needs a table".
 
 **A settings mistake cannot cause a double booking.** The database key prevents that, whatever the files say.
 
@@ -199,11 +212,11 @@ The agent acts as the guide. The owner opens the starter's setup page and tells 
 
 **One thing to warn owners about:** Cloudflare asks for payment details when setting up Access, even on its free plan, and says it does not charge for it. If that puts people off, a later version could replace Access with its own email-link login, which needs a way to send email.
 
-Steps 4 and 5 are manual, so the system **stays shut until they are done**: no public bookings without Turnstile, and no staff page without a verified Access sign-in. The staff page shows what is missing.
+The button first gives a **demo**: made-up bookings, wiped every night, with an open staff page that hides whatever visitors type. Going live is one setting, `DEMO_MODE`. From then on the system **stays shut until steps 4 and 5 are done**: no public bookings without Turnstile, and no staff page without a verified Access sign-in. The staff page shows what is missing. Once a staff login exists it is always required, even if demo mode is switched back on.
 
 The deploy button requires the starter repository to be public and does not deploy several Workers together, so everything stays in one Worker. Use Wrangler configuration rather than the newer `cf` format, because only Wrangler projects get prompts for keys during setup.
 
-**Updates.** The button makes an independent copy, so fixes to your starter do not reach existing businesses. For that reason the booking system is a versioned package, and the business's repository holds just its settings. Updating means raising one version number, which an agent or an update bot can propose. During your own first build, one repository with the same folder split is fine; publish the package before the first outside business.
+**Updates.** The button makes an independent copy, so fixes here do not reach existing businesses. For now everything is in one repository, with the venue's files kept apart in `venue/`. Before the first outside business, the booking system should become a versioned package, so that updating means raising one version number, which an agent or an update bot can propose.
 
 ## Adding it to the business's own website
 
@@ -229,15 +242,15 @@ The script adds an iframe and adjusts its height to fit. An iframe means the web
 
 **Who adds it:** if the website's code is in a repository, the agent can add the lines itself. On a site builder, it tells the owner where to paste them.
 
-## Booking rules (example restaurant)
+## Booking rules (demo restaurant)
 
 1. **Guests book whole tables, not chairs.** A party of 3 at a table for 4 uses the whole table. Strangers are never seated together. This is the main difference from a cinema.
 2. **Sittings** are 17:00, 19:00 and 21:00, each 2 hours. Tell guests the table is theirs for 1 h 45 so staff have 15 minutes to reset.
 3. **Minimum party sizes** stop two people taking the table for 8:
    - Table for 2: 1–2 guests
    - Table for 4: 3–4 guests, relaxed to 1–4 once no table for 2 is free
-   - Large round: 5–8 guests
-4. **Parties over 12** are asked to phone.
+   - Joined tables: see the room above
+4. **Parties over 8** are asked to phone.
 5. **Booking window:** up to 30 days ahead, closing 1 hour before the sitting.
 6. **Limit:** 2 upcoming bookings per phone number.
 
@@ -245,12 +258,12 @@ All of these live in `venue/`.
 
 ## What the guest sees
 
-1. **Choose a party size, date and time.** The next 14 days, showing how full each one is. Fixed sittings read "19:00, 32 of 50 seats taken"; flexible venues show a row of start times.
+1. **Choose a party size, date and time.** The next 14 days, showing how full each one is. Fixed sittings read "19:00, 28 of 44 seats taken"; flexible venues show a row of start times.
 2. **Choose a table.** The floor plan for that time, with nearby times one tap away. A table is free only if it is free for the whole stay. Tables are free, taken or too small/large for the party, shown by label and pattern as well as colour. When a party needs a join, tapping one table highlights the whole joined group. A list view offers the same choices for screen readers and small phones.
 3. **Enter details.** Name, phone, optional email and notes, with a 10-minute countdown. Choosing a different table swaps the hold in one step, so the guest never loses the first table unless the second is secured.
 4. **Confirmed.** A short reference such as `K7QF2M`, a private link to view or cancel, and an "Add to calendar" file containing that link.
 
-With no email in version 1, the calendar file and private link are the guest's only record, so this page must push them to save one. Staff can look up a booking by name or phone if they lose it.
+Until texts or emails are connected, the calendar file and private link are the guest's only record, so this page must push them to save one. Staff can look up a booking by name or phone if they lose it.
 
 The public view shows only whether a table is taken, never by whom.
 
@@ -261,7 +274,7 @@ The public view shows only whether a table is taken, never by whom.
        │
        └── /api/* ──> Worker ──> D1 (bookings, table claims)
                         ▲  │
- Staff ──> Access ──────┘  └──> Stripe Checkout (phase 2)
+ Staff ──> Access ──────┘  └──> Stripe Checkout (stand-in)
            /staff               Stripe webhook ──> Worker
 
  Nightly cron ──> Worker: delete old personal data
@@ -280,47 +293,26 @@ The public view shows only whether a table is taken, never by whom.
 
 **Staff pages** need no domain of their own: Access can protect just `/staff*` and `/api/staff*`, even on a free `workers.dev` address. Because that covers only the exact address, the Worker also verifies the Access sign-in itself on every staff request.
 
-**Previews use made-up bookings.** The test site built for each pull request runs in demo mode with no database attached, so trying a change can never touch the real diary.
+**Previews use made-up bookings.** The test site built for each pull request runs in demo mode with no database attached, so trying a change can never touch the real diary. Cloudflare's previews inherit no production settings, so leaving the database out of `previews` in `wrangler.jsonc` is enough.
+
+**The Worker creates its own tables** on first use, from `migrations/`. The default permissions of Cloudflare's automatic builds do not list D1, so the deploy does not depend on them.
 
 ## Preventing double bookings
 
 This is the part that has to be right. Time is divided into 15-minute blocks, and every booking claims one row per physical table per block. A 2-hour booking of one table is 8 rows. The key is date + table + block, so any overlap is impossible, even between bookings with different start times and lengths.
 
 ```sql
-CREATE TABLE bookings (
-  id            TEXT PRIMARY KEY,
-  ref           TEXT NOT NULL UNIQUE,      -- short code to quote to staff
-  token_hash    TEXT NOT NULL,             -- hash of the secret in the private link
-  service_date  TEXT NOT NULL,             -- the venue's trading day, '2027-01-15'
-  start_min     INTEGER NOT NULL,          -- minutes after midnight: 19:00 = 1140
-  end_min       INTEGER NOT NULL CHECK (end_min > start_min),
-  unit_id       TEXT NOT NULL,             -- 'R1' or 'A1+A2'
-  party_size    INTEGER NOT NULL,
-  status        TEXT NOT NULL CHECK (status IN
-                ('held','confirmed','seated','completed',
-                 'no_show','cancelled','expired','blocked')),
-  expires_at    INTEGER,                   -- set only while held
-  name TEXT, phone TEXT, email TEXT, notes TEXT,
-  deposit_minor     INTEGER NOT NULL DEFAULT 0,   -- pence
-  deposit_status    TEXT NOT NULL DEFAULT 'none',
-  stripe_session_id TEXT,
-  created_at    INTEGER NOT NULL
-);
-CREATE INDEX bookings_day   ON bookings (service_date);
-CREATE INDEX bookings_phone ON bookings (phone, service_date);
-
 CREATE TABLE table_claims (
-  service_date TEXT NOT NULL,
-  table_id     TEXT NOT NULL,              -- physical table: 'A1'
+  service_date TEXT NOT NULL,              -- the venue's trading day, '2027-01-15'
+  table_id     TEXT NOT NULL,              -- physical table: '11'
   block        INTEGER NOT NULL,           -- minutes / 15: 19:00 = 76
   booking_id   TEXT NOT NULL REFERENCES bookings(id),
   expires_at   INTEGER,                    -- NULL once confirmed
   PRIMARY KEY (service_date, table_id, block)
 ) WITHOUT ROWID;
-CREATE INDEX claims_booking ON table_claims (booking_id);
-CREATE INDEX claims_expiry  ON table_claims (expires_at)
-  WHERE expires_at IS NOT NULL;
 ```
+
+The full schema is in `migrations/0001_init.sql`.
 
 All start times and lengths are multiples of 15 minutes. **Late bars:** times can run past midnight, so 00:30 on Friday night is stored as Friday, minute 1470, and stays on Friday's list.
 
@@ -333,15 +325,17 @@ The floor plan and the "how full" figures are read from `bookings`, one row each
 3. Insert the booking as `held`.
 4. Insert one claim per physical table per 15-minute block.
 
-If guest X holds A1+A2 and guest Y tries A2+A3, Y's insert for A2 breaks the key and the whole batch rolls back. Y sees "just taken, please choose another" and a refreshed plan. Nobody ends up with half a join.
+If guest X holds 9+10 and guest Y tries 10+11, Y's insert for 10 breaks the key and the whole batch rolls back. Y sees "just taken, please choose another" and a refreshed plan. Nobody ends up with half a join.
+
+The arrivals cap and closures are checked inside the same transaction, so simultaneous bookings cannot slip past them.
 
 **Confirming** updates the booking only if it is still `held` and unexpired, then clears the expiry on its claims. D1 does not fail a batch when an update matches no rows, so the Worker must check the changed-row count before telling the guest they are booked.
 
 **Expiry needs no timer.** Availability queries ignore lapsed claims, and the next hold removes them.
 
-**Closures and walk-ins** are ordinary claims made by staff, with status `blocked` or `seated`. Closing for a private event claims every table for that period.
+**Walk-ins and blocked tables** are ordinary claims made by staff. **Closing the venue** is one `blocked` booking for table `*`, which every new booking checks for. It leaves existing bookings in place and tells staff who to call, and a table cannot reopen when someone cancels during the closure.
 
-I ran this schema and the hold/confirm logic in local SQLite: overlapping joins, partly overlapping times, back-to-back bookings, times past midnight, rollback, expiry and late confirmation all behaved as described. It has not been run on D1 itself.
+The tests run the real Worker against a local D1 database, with simultaneous requests at overlapping joins and times. `npm run simulate` goes further, with hundreds of guests and staff at once. Neither has been run on Cloudflare itself yet.
 
 ## API
 
@@ -353,30 +347,42 @@ I ran this schema and the hold/confirm logic in local SQLite: overlapping joins,
 | `POST /api/bookings/ID/confirm` | Name, phone, email, notes |
 | `GET /api/bookings/ID` | View own booking |
 | `POST /api/bookings/ID/cancel` | Cancel and free the tables |
-| `POST /api/bookings/ID/checkout` | Phase 2: start the deposit payment |
-| `POST /api/stripe/webhook` | Phase 2: payment result |
+| `POST /api/bookings/ID/checkout` | Save details and start the deposit payment |
+| `POST /api/bookings/ID/simulate-payment` | Demo only: stands in for the payment result |
+| `POST /api/stripe/webhook` | Payment result: not built yet |
+| `GET /api/status` | What is set up, and whether booking is open |
 | `/api/staff/*` | Day list, add, move, block, mark seated or no-show |
 
 Guest booking routes require the secret from the private link. It sits after the `#` in the URL, so it stays out of server logs. The short reference is only for quoting to staff and never grants access.
 
 The Worker rechecks party size, booking window and unit on every request. It works out the length of stay itself from the venue's settings. Dates and times are stored in venue-local time, and "today" is calculated in the venue's timezone, since Workers run in UTC.
 
-## Deposits (phase 2)
+## Deposits: charging for no-shows
 
-Use Stripe's hosted Checkout page, so card details never touch your system.
+A guest pays in advance, for example £5 a head on race days. It comes off the bill if they come, and is kept if they do not. Collecting first means nobody has to charge a card after a no-show.
+
+**Rules** in `settings.json` apply to exact dates, weekdays, or groups above a size. If several match, the largest amount applies.
+
+| What happens | Deposit |
+|---|---|
+| Guest cancels at least 24 hours before, or staff cancel | Refunded |
+| Guest cancels later, or does not turn up | Kept |
+| Guest comes | Staff see "£20 prepaid: take off the bill" |
+
+**Built:** the rules, the terms shown before paying, confirming only once paid, a longer hold while paying, and what staff see. **Stand-in:** the payment itself, which is a "pretend to pay" page. Until a provider is connected, a real venue asks guests to phone on those days, so it never takes a booking unpaid.
+
+**With Stripe,** use its hosted Checkout page, so card details never touch this system:
 
 1. The guest enters details and presses "Pay deposit".
-2. The Worker extends the hold to 40 minutes and creates a Checkout session that expires after 31. Stripe's minimum is 30 minutes, which is why the normal 10-minute hold is too short here.
+2. The hold is extended to 40 minutes, and the Checkout session expires after 31. Stripe's minimum is 30 minutes, which is why the normal 10-minute hold is too short.
 3. Stripe calls the webhook. The Worker checks the signature, then confirms the booking.
 4. If the guest backs out, the Worker expires the session and frees the table.
 
-The webhook confirms the booking, not the guest's return to the site, because people close tabs. Repeated webhooks have no further effect. If a payment arrives after the hold has lapsed, the Worker tries to reclaim the table and refunds automatically if it is gone.
+The webhook confirms the booking, not the guest's return to the site, because people close tabs. Repeated webhooks have no further effect. If a payment arrives after the hold has lapsed, it has to be refunded or the table claimed again. [docs/DEPOSITS.md](docs/DEPOSITS.md) has the steps.
 
-**Suggested policy:** a per-person deposit for parties of 5 or more and for Friday and Saturday, taken off the bill, refundable up to 24 hours before. Small midweek bookings stay free of friction. Check whether Stripe UK keeps its fee on refunds.
+Each business uses its own Stripe account, so deposits go straight to it. Check whether Stripe UK keeps its fee on refunds: on a £5 deposit it matters.
 
-Each business uses its own Stripe account, so deposits go straight to it and never pass through you.
-
-## Email and text (phase 3)
+## Email and text (stand-in)
 
 Cloudflare's free plan can only email addresses you have verified in your account. That is enough to **alert the venue** to new bookings, but not to email guests. Options:
 
@@ -384,7 +390,7 @@ Cloudflare's free plan can only email addresses you have verified in your accoun
 - **Third-party email provider:** some have free tiers; compare when you get there.
 - **Text messages:** always paid per message; check UK rates and sender-name rules when choosing a provider.
 
-Message sending goes behind a single `notify()` function, called after the booking is saved, so a failed message never loses a booking.
+Messages go through a single `notify()` function, called after the booking is saved, so a failed message never loses a booking. It already writes each message, and the demo shows them; sending is left to connect. See [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
 
 ## Free tier fit
 
@@ -408,21 +414,19 @@ Each business has its own allowance, so one venue's traffic never affects anothe
 
 - Turnstile, per-IP rate limiting and the per-phone limit deter someone from booking out a room. Without phone verification, a determined person can still use fake numbers; deposits are the strongest fix.
 - Collect only name, phone, optional email and notes. The nightly job clears these 30 days after the visit and keeps anonymous counts.
-- Guest data stays in each business's own Cloudflare account and you never hold it. The business is responsible for it under UK GDPR. The starter should include a template privacy notice and point to the regulator's (ICO) guidance.
-- Notes may contain allergies, which can count as health data. Show them only to staff and mention them in the privacy notice.
+- Guest data stays in each business's own Cloudflare account and nobody else holds it. The business is responsible for it under UK GDPR. A template privacy notice is at `/privacy`, with a link to the regulator's (ICO) guidance.
+- Notes may contain allergies, which can count as health data. Show them only to staff and mention them in the privacy notice, as the template does.
 - D1 can be restored to any point in the last 7 days on the free plan. Staff should also print or save the evening's list before service, in case the internet fails.
 
-## Build order
+## What is next
 
-1. **Core:** settings files, `check`, floor plan, availability, hold, confirm, cancel. Build it with the restaurant and café examples from the start, so both fixed and flexible times work. Tests should fire simultaneous requests at overlapping joins and times.
-2. **Staff page:** required before real guests use it.
-3. **Deploy and agent kit:** deploy button, `preview`, `AGENTS.md`, `SETUP.md`, the check against future bookings. Include `embed.js` and try it on a plain HTML page and a WordPress site. Test it by giving several agents the same plain-English requests and checking the results. Confirm early that Cloudflare's automatic build has permission to read and update D1, since its documented default permissions do not list D1.
+1. **Try it on Cloudflare:** the deploy button, pull request previews, and the staff login.
+2. **Test the agent kit:** give several agents the same plain-English requests and compare the results. Try the embed on a WordPress site.
+3. **Connect payments,** then email, then text.
 4. **First real venue,** then the versioned package.
-5. **Deposits.**
-6. **Email, then text.**
 
-## Decisions for you
+## Decisions
 
-1. **Which licence?** The starter is free and must be public for the deploy button to work. MIT is the simplest choice and lets anyone reuse it, including competitors. You can still charge for setup and support.
-2. **Should the example restaurant use fixed sittings?** Up to 50 guests ordering at 19:00 is hard on a kitchen. I suggest a cap on new arrivals per 30 minutes with flexible starts, or half the room starting at 17:30/19:30/21:30.
-3. **Do the table sizes and joins match a real room?** If so, send the real layout and I will replace this one.
+- **Licence: MIT.** The repository must be public for the deploy button. MIT is the simplest choice and lets anyone reuse it, including competitors.
+- **Fixed sittings in the demo.** A full room ordering at 19:00 is hard on a kitchen. A venue that finds this can cap arrivals per 30 minutes with flexible starts, or start half the room at 17:30, 19:30 and 21:30.
+- **The demo room is a real layout.** The pillars and which tables join are read from a sketch, and still to be confirmed.

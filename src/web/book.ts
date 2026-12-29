@@ -328,6 +328,17 @@ async function boot(): Promise<void> {
     $("choose").hidden = true;
     return;
   }
+  const splash = () => {
+    // The opening picture is for people trying the demo. Real venues, and websites that
+    // embed the form, go straight to booking.
+    const on = site.demo && window.parent === window && location.hash !== "#book";
+    if (on && !$("splash-picture").firstChild) $("splash-picture").append(el("img", { src: "/splash.svg", alt: "A guest books a table on a phone, and staff see it on the floor plan on a tablet.", width: 1200, height: 740 }));
+    $("splash").hidden = !on;
+    $("booking").hidden = on;
+    window.scrollTo({ top: 0 });
+  };
+  window.addEventListener("hashchange", splash);
+  splash();
   if (site.turnstileSiteKey) prepareTurnstile(site.turnstileSiteKey, $("turnstile"));
   await loadDays();
   const refresh = () => { if (document.visibilityState === "visible" && step === "choose" && date) void loadDay().catch(() => {}); };

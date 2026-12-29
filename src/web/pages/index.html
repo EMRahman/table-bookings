@@ -10,7 +10,16 @@
 </head>
 <body>
 <div id="demo" class="demo" hidden><strong>Demo.</strong> The other bookings are made up, and everything is wiped each night. Please do not enter real details.</div>
-<div class="page">
+<div id="splash" hidden>
+  <div id="splash-picture"></div>
+  <div class="splash-words">
+    <h1 tabindex="-1">{{splashTitle}}</h1>
+    <p class="splash-sub">{{splashSubtitle}}</p>
+    <p>{{name}} is a demo, so try anything. Pick a table as a guest, then find it on the staff page.</p>
+    <div class="actions"><a class="button primary" href="#book">Book as a guest</a><a class="button" href="/staff">Open the staff page</a></div>
+  </div>
+</div>
+<div class="page" id="booking">
   <h1><span class="site-name">{{name}}: </span>book a table</h1>
   <p id="live" class="sr" aria-live="polite"></p>
   <p id="shut" hidden>Online booking is not open yet. Please phone us{{phone}}.</p>

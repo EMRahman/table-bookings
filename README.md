@@ -2,6 +2,8 @@
 
 Table bookings for restaurants, bars and cafés. Guests pick a time, see which tables are free on a live floor plan, and book without an account. Runs on Cloudflare's free plan and embeds in your own website.
 
+![A guest books a table on a phone, and staff see it on the floor plan on a tablet](docs/splash.png)
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/EMRahman/table-bookings)
 
 ## What you get after pressing the button
@@ -10,7 +12,7 @@ A working demo, with nothing to configure:
 
 | Address | What it is |
 |---|---|
-| `/` | The booking form |
+| `/` | An opening picture (demo only), then the booking form |
 | `/staff` | Today's list, walk-ins, moving, blocking tables, closing |
 | `/embed-test` | The form inside another web page |
 
@@ -49,6 +51,8 @@ npm install
 npm run dev          # try it at http://localhost:8787
 npm run check        # explains any mistake in plain words
 npm run preview      # draws the floor plan in preview/
+npm run splash       # redraws the picture above with your floor plan
+npm run simulate     # hundreds of guests and staff at once, on this computer
 npm run use-example cafe   # start from the restaurant, bar or cafe example
 npm test && npm run typecheck
 ```
@@ -75,12 +79,7 @@ Add the website's address to `embedOn` in `venue/settings.json`, or the browser 
 | `src/web/` | The pages |
 | `migrations/` | The database tables, created by the Worker on first use |
 
-[DESIGN.md](DESIGN.md) explains the reasoning. The build differs from it in a few places:
-
-- The Worker creates its own database tables. Cloudflare's automatic builds do not list database access among their default permissions, so the deploy does not rely on it.
-- Closing the whole venue is one record checked inside every booking, not a claim on each table. A table therefore cannot reopen when someone cancels during a closure.
-- There is a demo mode, so the button gives something usable straight away.
-- Deposits can apply to exact dates, not only weekdays and group sizes.
+[DESIGN.md](DESIGN.md) explains how it works and why.
 
 ## Licence
 

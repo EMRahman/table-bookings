@@ -1,3 +1,15 @@
+#splash { --deep: color-mix(in srgb, var(--accent) 22%, #0d0e11); min-height: calc(100vh - 42px); display: flex; flex-direction: column; justify-content: center; background: var(--deep); color: #fff; }
+#splash-picture img { display: block; margin: 0 auto; width: 100%; height: auto; max-width: min(1200px, calc((100vh - 280px) * 1.62)); min-width: min(100%, 560px); aspect-ratio: 1200 / 740;
+  mask-image: linear-gradient(to right, transparent, #000 9% 91%, transparent); }
+.splash-words { max-width: 700px; margin: 0 auto; padding: 16px 20px 36px; text-align: center; }
+.splash-words h1 { margin-bottom: 10px; text-wrap: balance; }
+.splash-words p.splash-sub { color: #fff; font-size: 21px; margin-bottom: 14px; }
+.splash-words p { color: #d9d6d3; }
+.splash-words .actions { justify-content: center; margin-top: 20px; }
+.splash-words .button { border-color: #fff; background: transparent; color: #fff; }
+.splash-words .button:hover { background: rgb(255 255 255 / .14); }
+.splash-words .button.primary { background: #fff; color: #20242a; }
+.splash-words :focus-visible { outline-color: #fff; }
 #choose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; }
 #choose.wide { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 fieldset { border: 0; margin: 0 0 24px; padding: 0; min-width: 0; }

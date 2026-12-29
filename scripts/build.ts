@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { build } from "esbuild";
 import { layoutNameOn } from "../src/shared/rules.ts";
 import { escapeXml } from "../src/shared/floorplan.ts";
+import { SPLASH_SUBTITLE, SPLASH_TITLE, splashSvg } from "../src/shared/splash.ts";
+import { textOn } from "./lib/colour.ts";
 import { loadVenue, root } from "./lib/venue.ts";
 
 const venue = loadVenue();
@@ -38,15 +40,6 @@ await Promise.all([
   build({ ...options, format: "iife", entryPoints: [join(web, "embed.ts")] }),
 ]);
 
-/** Black or white text, whichever is easier to read on the venue's colour. */
-function textOn(colour: string): string {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(colour.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
-}
-
 const css = (name: string) => readFileSync(join(web, `${name}.css`), "utf8");
 const theme = `:root{--accent:${settings.website.colour};--on-accent:${textOn(settings.website.colour)};--font:${settings.website.font}}\n`;
 const tidy = async (text: string) => (await build({ stdin: { contents: text, loader: "css" }, minify: true, write: false })).outputFiles[0]!.text;
@@ -57,6 +50,8 @@ const current = venue.layouts[layoutNameOn(settings, new Date().toISOString().sl
 const words: Record<string, string> = {
   name: escapeXml(settings.name),
   phone: settings.phone ? escapeXml(` on ${settings.phone}`) : "",
+  splashTitle: escapeXml(SPLASH_TITLE),
+  splashSubtitle: escapeXml(SPLASH_SUBTITLE),
   keepDays: String(settings.keepDetailsDays ?? 30),
   // A room that is wider than it is tall gets more of the page.
   shape: current.room.width > current.room.height ? "wide" : "tall",
@@ -64,6 +59,7 @@ const words: Record<string, string> = {
 for (const file of readdirSync(join(web, "pages"))) {
   write(join(dist, file), readFileSync(join(web, "pages", file), "utf8").replace(/\{\{(\w+)\}\}/g, (_, key: string) => words[key] ?? ""));
 }
+write(join(dist, "splash.svg"), splashSvg(venue, textOn(settings.website.colour), new Date().toISOString().slice(0, 10)));
 write(join(dist, "icon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="8" y="8" width="16" height="16" rx="3" fill="${settings.website.colour}"/><g fill="#8a9099"><rect x="11" y="2" width="10" height="4" rx="2"/><rect x="11" y="26" width="10" height="4" rx="2"/><rect x="2" y="11" width="4" height="10" rx="2"/><rect x="26" y="11" width="4" height="10" rx="2"/></g></svg>`);
 
 const csp = (ancestors: string) => [

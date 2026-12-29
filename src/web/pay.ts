@@ -20,7 +20,7 @@ async function boot(): Promise<void> {
   }));
   back.addEventListener("click", () => void busy(back, problem, async () => {
     await api(`/api/bookings/${id}/cancel`, { body: {}, secret });
-    location.href = "/";
+    location.href = "/#book";
   }));
   fill($("main"), el("section", { class: "confirmed" },
     el("h2", {}, `Deposit: ${money(booking.depositMinor)}`),
@@ -28,4 +28,4 @@ async function boot(): Promise<void> {
     facts(booking), el("div", { class: "actions" }, pay, back), problem));
 }
 
-boot().catch((error: Error) => fill($("main"), el("p", { class: "problem", role: "alert" }, error.message), el("p", {}, el("a", { class: "button", href: "/" }, "Start again"))));
+boot().catch((error: Error) => fill($("main"), el("p", { class: "problem", role: "alert" }, error.message), el("p", {}, el("a", { class: "button", href: "/#book" }, "Start again"))));
