@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "table-bookings",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // Turns venue/ and src/web/ into dist/. Runs before every dev, deploy and preview.
+  "build": {
+    "command": "node scripts/build.ts",
+    "watch_dir": ["src/web", "src/shared", "venue"]
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Everything else is served as a free static file without running the Worker.
+    "run_worker_first": ["/api/*", "/staff*"]
+  },
+
+  // The deploy button creates a real database and fills in its ID.
+  // The Worker creates its own tables the first time it is used.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "table-bookings",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "ratelimits": [
+    { "name": "GUEST_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // Nightly, after the latest bars have closed.
+  "triggers": { "crons": ["0 4 * * *"] },
+
+  // "true":  a public demo. Made-up bookings, wiped every night. Never for real guests.
+  // "false": a real venue. Shut until Turnstile and Cloudflare Access are set up (SETUP.md).
+  "vars": { "DEMO_MODE": "true" },
+
+  // Pull request previews inherit nothing from above. No database is listed here on
+  // purpose, so trying out a change can never touch the real diary.
+  "previews": {
+    "vars": { "DEMO_MODE": "true" }
+  }
+}

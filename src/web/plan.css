@@ -1,0 +1,16 @@
+.plan { display: block; width: 100%; height: auto; font-family: var(--font, Arial, sans-serif); }
+.room { fill: var(--floor, #f4f5f6); stroke: var(--ink, #20242a); stroke-width: 5; }
+.feature.window rect { fill: #cfe3ee; stroke: #5d8599; stroke-width: 2; }
+.feature.door rect { fill: #ffffff; }
+.feature.bar rect { fill: #dcdfe3; stroke: #8a9099; stroke-width: 2; }
+.feature.zone rect { fill: #e6ede4; stroke: #a9b9a4; stroke-width: 2; }
+.feature.wall rect { fill: var(--ink, #20242a); }
+.feature.pillar ellipse { fill: #c4c9cf; stroke: #8a9099; stroke-width: 2; }
+.place { fill: #5b626b; font-size: 18px; text-anchor: middle; }
+.join { stroke: #9aa1aa; stroke-width: 8; }
+.chair { fill: #c9ced4; }
+.top { fill: #ffffff; stroke: var(--ink, #20242a); stroke-width: 2.5; }
+.name { fill: var(--ink, #20242a); font-size: 27px; font-weight: 700; text-anchor: middle; }
+.note { fill: var(--ink, #20242a); font-size: 19px; text-anchor: middle; }
+.hatch { fill: url(#hatch); }
+.hatch-line { stroke: #a4abb3; stroke-width: 4; }

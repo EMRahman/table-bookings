@@ -1,0 +1,43 @@
+{
+  "name": "table-bookings",
+  "version": "0.1.0",
+  "description": "Table bookings for restaurants, bars and cafés. Runs free on Cloudflare and embeds in your own website.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "node scripts/build.ts",
+    "check": "node scripts/check.ts",
+    "preview": "node scripts/preview.ts",
+    "use-example": "node scripts/use-example.ts",
+    "check:bookings": "node scripts/check-bookings.ts",
+    "deploy": "node scripts/check.ts && node scripts/check-bookings.ts && wrangler deploy",
+    "typecheck": "node scripts/build.ts && tsc && tsc -p src/web && tsc -p scripts",
+    "test": "node scripts/build.ts && vitest run"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "The bookings diary. A new, empty database is fine: the tables are created the first time the site is opened."
+      }
+    }
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20261225.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24.19.5",
+    "ajv": "^8.21.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

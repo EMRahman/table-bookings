@@ -1,0 +1,30 @@
+{
+  "$schema": "../schema/settings.json",
+  "name": "Example Café",
+  "timezone": "Europe/London",
+  "currency": "GBP",
+  "phone": "01632 960789",
+  "services": [
+    { "name": "Daytime", "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+      "from": "09:00", "lastStart": "16:00", "everyMinutes": 15 }
+  ],
+  "stay": [
+    { "maxParty": 4, "minutes": 60 },
+    { "maxParty": 8, "minutes": 90 }
+  ],
+  "resetMinutes": 15,
+  "closedDates": ["2027-12-25"],
+  "booking": {
+    "daysAhead": 30,
+    "closesMinutesBefore": 15,
+    "maxPerPhone": 2,
+    "maxArrivalsPer30Min": 20
+  },
+  "website": {
+    "embedOn": ["https://www.example.com"],
+    "colour": "#2b4c7e",
+    "font": "system-ui, sans-serif"
+  },
+  "layouts": [{ "from": "2026-01-01", "use": "main" }],
+  "keepDetailsDays": 30
+}

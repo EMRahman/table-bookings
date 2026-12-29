@@ -1,0 +1,33 @@
+{
+  "$schema": "../../schema/layout.json",
+  "room": { "width": 690, "height": 1180 },
+  "features": [
+    { "type": "pillar", "x": 103, "y": 723, "w": 38, "h": 38 },
+    { "type": "pillar", "x": 543, "y": 917, "w": 38, "h": 38 },
+    { "type": "wall", "x": 20, "y": 1156, "w": 650, "h": 6 }
+  ],
+  "tables": [
+    { "id": "1", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 70, "y": 960, "w": 104, "h": 152 },
+    { "id": "2", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 70, "y": 762, "w": 104, "h": 152 },
+    { "id": "3", "shape": "rect", "seats": 2, "party": [1, 2], "chairs": "left-right", "x": 70, "y": 646, "w": 104, "h": 76 },
+    { "id": "4", "shape": "rect", "seats": 2, "party": [1, 2], "chairs": "left-right", "x": 70, "y": 544, "w": 104, "h": 76 },
+    { "id": "5", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 70, "y": 372, "w": 104, "h": 152 },
+    { "id": "6", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 510, "y": 956, "w": 104, "h": 152 },
+    { "id": "7", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 510, "y": 764, "w": 104, "h": 152 },
+    { "id": "8", "shape": "rect", "seats": 2, "party": [1, 2], "chairs": "left-right", "x": 510, "y": 674, "w": 104, "h": 76 },
+    { "id": "9", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 510, "y": 478, "w": 104, "h": 152 },
+    { "id": "10", "shape": "rect", "seats": 2, "party": [1, 2], "chairs": "left-right", "x": 510, "y": 374, "w": 104, "h": 76 },
+    { "id": "11", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 510, "y": 204, "w": 104, "h": 152 },
+    { "id": "12", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 510, "y": 34, "w": 104, "h": 152 },
+    { "id": "14", "shape": "rect", "seats": 2, "party": [1, 2], "chairs": "left-right", "x": 216, "y": 260, "w": 104, "h": 76 },
+    { "id": "15", "shape": "rect", "seats": 2, "party": [1, 2], "chairs": "left-right", "x": 216, "y": 134, "w": 104, "h": 76 }
+  ],
+  "joins": [
+    { "tables": ["3", "4"], "seats": 4, "party": [3, 4] },
+    { "tables": ["4", "5"], "seats": 6, "party": [5, 6] },
+    { "tables": ["7", "8"], "seats": 6, "party": [5, 6] },
+    { "tables": ["9", "10"], "seats": 6, "party": [5, 6] },
+    { "tables": ["10", "11"], "seats": 6, "party": [5, 6] },
+    { "tables": ["11", "12"], "seats": 8, "party": [7, 8], "quietParty": [5, 8] }
+  ]
+}

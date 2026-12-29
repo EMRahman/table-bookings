@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema/layout.json",
+  "room": { "width": 900, "height": 600 },
+  "features": [
+    { "type": "window", "label": "Window", "x": 60, "y": 0, "w": 520, "h": 12 },
+    { "type": "bar", "label": "Counter", "x": 680, "y": 40, "w": 180, "h": 60 },
+    { "type": "door", "label": "Entrance", "x": 690, "y": 588, "w": 120, "h": 12 }
+  ],
+  "tables": [
+    { "id": "C1", "shape": "round", "seats": 2, "party": [1, 2], "x": 80, "y": 60, "w": 96, "h": 96 },
+    { "id": "C2", "shape": "round", "seats": 2, "party": [1, 2], "x": 220, "y": 60, "w": 96, "h": 96 },
+    { "id": "C3", "shape": "round", "seats": 2, "party": [1, 2], "walkInOnly": true, "x": 360, "y": 60, "w": 96, "h": 96 },
+    { "id": "C4", "shape": "round", "seats": 2, "party": [1, 2], "walkInOnly": true, "x": 500, "y": 60, "w": 96, "h": 96 },
+    { "id": "C5", "shape": "round", "seats": 2, "party": [1, 2], "walkInOnly": true, "x": 700, "y": 200, "w": 96, "h": 96 },
+    { "id": "C6", "shape": "round", "seats": 2, "party": [1, 2], "walkInOnly": true, "x": 700, "y": 340, "w": 96, "h": 96 },
+    { "id": "C7", "shape": "round", "seats": 2, "party": [1, 2], "walkInOnly": true, "x": 500, "y": 460, "w": 96, "h": 96 },
+    { "id": "C8", "shape": "round", "seats": 2, "party": [1, 2], "walkInOnly": true, "x": 90, "y": 460, "w": 96, "h": 96 },
+    { "id": "D1", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 80, "y": 260, "w": 120, "h": 80 },
+    { "id": "D2", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "x": 210, "y": 260, "w": 120, "h": 80 },
+    { "id": "D3", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "walkInOnly": true, "x": 420, "y": 260, "w": 120, "h": 80 },
+    { "id": "D4", "shape": "rect", "seats": 4, "party": [3, 4], "quietParty": [1, 4], "walkInOnly": true, "x": 260, "y": 460, "w": 120, "h": 80 }
+  ],
+  "joins": [
+    { "tables": ["D1", "D2"], "seats": 8, "party": [5, 8] }
+  ]
+}

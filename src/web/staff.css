@@ -1,0 +1,47 @@
+.page { max-width: 1240px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.bar input[type="date"] { width: auto; }
+.bar form { display: flex; gap: 8px; margin-left: auto; }
+.small { padding: 6px 12px; border: 1.5px solid #8a9099; border-radius: 6px; background: #fff; cursor: pointer; }
+.small:hover { background: var(--wash); }
+.small.danger { background: var(--warn); border-color: var(--warn); color: #fff; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 32px; align-items: start; }
+#totals { color: var(--soft); }
+ul { list-style: none; margin: 0; padding: 0; }
+#list section { display: grid; grid-template-columns: 64px minmax(0, 1fr); border-top: 1.5px solid var(--line); padding: 12px 0; }
+#list h3 { font-size: 18px; margin: 4px 0; }
+.card { padding: 4px 0 14px; }
+.card-main { display: flex; gap: 14px; align-items: center; }
+.card-table { flex: none; min-width: 58px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 6px; text-align: center; }
+.card-who { flex: 1; min-width: 0; }
+.card-who span { display: block; color: var(--soft); font-size: 15px; }
+.badge { flex: none; font-size: 15px; font-weight: 600; }
+.is-seated .card-table { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.is-held .card-table, .is-blocked .card-table { border-style: dashed; border-color: #7d848d; }
+.needs-table .badge, .is-no_show .badge { color: var(--warn); }
+.card p { margin: 4px 0 0 72px; font-size: 15px; }
+.note-text::before { content: "Note: "; color: var(--soft); }
+.paid { font-weight: 600; }
+.paid.is-due, .paid.is-refunded { font-weight: 400; color: var(--soft); }
+.card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 72px; }
+.over { border-top: 1.5px solid var(--line); padding-top: 8px; }
+summary { cursor: pointer; padding: 6px 0; }
+.found { border: 1.5px solid var(--ink); border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; }
+.floor-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.floor-head h2 { margin: 0; }
+.floor-head select { width: auto; }
+#modes { display: flex; gap: 6px; margin: 20px 0 14px; }
+#modes [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+#panel form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#panel form > :is(p, .actions, .tick) { grid-column: 1 / -1; margin: 0; }
+#panel label span { display: block; font-size: 15px; font-weight: 600; }
+.tick { display: flex; gap: 8px; align-items: center; }
+.plan-holder { max-width: 430px; }
+.wide .plan-holder { max-width: none; }
+.is-taken .top { fill: #cfd4d9; }
+@media (max-width: 860px) { .columns { grid-template-columns: minmax(0, 1fr); } .bar form { margin-left: 0; width: 100%; } #list section { grid-template-columns: 1fr; } }
+@media print {
+  .bar, .floor, .card-actions, .demo, .over, #found, #problem, #result, footer { display: none !important; }
+  .columns { display: block; }
+  .card { break-inside: avoid; }
+}

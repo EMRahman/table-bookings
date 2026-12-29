@@ -1,0 +1,37 @@
+{
+  "$schema": "../schema/settings.json",
+  "name": "Example Restaurant",
+  "timezone": "Europe/London",
+  "currency": "GBP",
+  "phone": "01632 960123",
+  "services": [
+    { "name": "Dinner", "days": ["tue", "wed", "thu", "fri", "sat"],
+      "starts": ["17:00", "19:00", "21:00"] },
+    { "name": "Sunday", "days": ["sun"],
+      "from": "12:00", "lastStart": "18:00", "everyMinutes": 30 }
+  ],
+  "stay": [{ "maxParty": 8, "minutes": 120 }],
+  "resetMinutes": 15,
+  "closedDates": ["2027-12-25"],
+  "booking": {
+    "daysAhead": 30,
+    "closesMinutesBefore": 60,
+    "maxPerPhone": 2,
+    "maxArrivalsPer30Min": null
+  },
+  "website": {
+    "embedOn": ["https://www.example.com"],
+    "colour": "#7a2e2e",
+    "font": "Georgia, serif"
+  },
+  "layouts": [
+    { "from": "2026-01-01", "use": "main" }
+  ],
+  "keepDetailsDays": 30,
+  "depositRefundHours": 24,
+  "deposits": [
+    { "name": "Royal Ascot", "perPersonMinor": 500,
+      "dates": ["2027-06-15", "2027-06-16", "2027-06-17", "2027-06-18", "2027-06-19"] },
+    { "name": "Saturday", "perPersonMinor": 500, "days": ["sat"] }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "../schema/settings.json",
+  "name": "Example Restaurant",
+  "timezone": "Europe/London",
+  "currency": "GBP",
+  "phone": "01632 960123",
+  "services": [
+    { "name": "Dinner", "days": ["tue", "wed", "thu", "fri", "sat"],
+      "starts": ["17:00", "19:00", "21:00"] },
+    { "name": "Sunday", "days": ["sun"],
+      "from": "12:00", "lastStart": "18:00", "everyMinutes": 30 }
+  ],
+  "stay": [{ "maxParty": 12, "minutes": 120 }],
+  "resetMinutes": 15,
+  "closedDates": ["2027-12-25"],
+  "booking": {
+    "daysAhead": 30,
+    "closesMinutesBefore": 60,
+    "maxPerPhone": 2,
+    "maxArrivalsPer30Min": null
+  },
+  "website": {
+    "embedOn": ["https://www.example.com"],
+    "colour": "#7a2e2e",
+    "font": "Georgia, serif"
+  },
+  "layouts": [
+    { "from": "2026-01-01", "use": "main" },
+    { "from": "2027-05-01", "use": "summer" }
+  ],
+  "keepDetailsDays": 30,
+  "depositRefundHours": 24,
+  "deposits": [
+    { "name": "Large group", "minParty": 5, "perPersonMinor": 1000 }
+  ]
+}

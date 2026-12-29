@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a table at {{name}}</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/book.css">
+<script type="module" src="/book.js"></script>
+</head>
+<body>
+<div id="demo" class="demo" hidden><strong>Demo.</strong> The other bookings are made up, and everything is wiped each night. Please do not enter real details.</div>
+<div class="page">
+  <h1><span class="site-name">{{name}}: </span>book a table</h1>
+  <p id="live" class="sr" aria-live="polite"></p>
+  <p id="shut" hidden>Online booking is not open yet. Please phone us{{phone}}.</p>
+  <main id="choose" class="{{shape}}">
+    <div>
+      <fieldset><legend>How many of you?</legend><div id="party"></div><p id="big"></p></fieldset>
+      <fieldset><legend>Which day?</legend><div id="dates"><p class="quiet">Loading days…</p></div><div id="pager"></div></fieldset>
+      <fieldset><legend>What time?</legend><div id="times"></div></fieldset>
+      <div id="deposit-note"></div>
+    </div>
+    <section id="room" hidden>
+      <div class="room-head">
+        <h2 id="room-title"></h2>
+        <div id="views" class="toggle" role="group" aria-label="Show tables as"><button type="button" data-view="plan">Plan</button><button type="button" data-view="list">List</button></div>
+      </div>
+      <ul id="legend"><li><i></i>Free</li><li class="taken"><i></i>Taken</li><li class="size"><i></i>Not for this group</li></ul>
+      <div id="plan"></div>
+      <div class="pick"><div id="pick-info"></div><button type="button" id="continue" class="button primary" hidden>Continue</button></div>
+      <button type="button" id="keep" class="link" hidden>Keep the table I had</button>
+      <div id="turnstile"></div>
+      <p id="problem" class="problem" role="alert"></p>
+    </section>
+  </main>
+  <section id="details" hidden>
+    <h2 id="details-title" tabindex="-1">Your details</h2>
+    <p class="clock">We are keeping this table for you for <strong id="countdown">10:00</strong></p>
+    <div id="summary"></div>
+    <button type="button" id="change" class="link">Change table or time</button>
+    <form id="form">
+      <label><span>Name</span><input id="name" name="name" autocomplete="name" maxlength="80" required></label>
+      <label><span>Phone</span><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40" required></label>
+      <label><span>Email <small>(optional)</small></span><input id="email" name="email" type="email" autocomplete="email" maxlength="200"></label>
+      <label><span>Notes <small>(optional). Allergies, high chairs, birthdays</small></span><textarea name="notes" rows="3" maxlength="500"></textarea></label>
+      <p id="deposit-terms"></p>
+      <p><small>We use these details only for your booking and erase them {{keepDays}} days after your visit. <a href="/privacy" target="_blank">Privacy notice</a></small></p>
+      <p id="form-problem" class="problem" role="alert"></p>
+      <div><button id="confirm" class="button primary">Confirm booking</button></div>
+    </form>
+  </section>
+  <section id="done" hidden></section>
+  <footer><a href="/privacy">Privacy</a></footer>
+</div>
+</body>
+</html>

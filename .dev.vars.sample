@@ -1,0 +1,14 @@
+# Copy to .dev.vars to try these locally. For a deployed site add them in the Cloudflare
+# dashboard instead (Worker > Settings > Variables and secrets, type "Secret").
+# Never commit real values.
+#
+# This file is deliberately not called .dev.vars.example: the deploy button would then
+# ask for every value up front, before the owner has any of them.
+
+# Cloudflare's public Turnstile test keys: always pass.
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Cloudflare Access, which protects /staff and /api/staff
+# ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com
+# ACCESS_AUD=the-application-audience-tag

@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Venue settings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "timezone", "currency", "services", "stay", "resetMinutes", "closedDates", "booking", "website", "layouts"],
+  "definitions": {
+    "time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "description": "24-hour time in 15-minute steps, such as 19:00" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Year-month-day, such as 2027-05-01" },
+    "days": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "timezone": { "type": "string", "description": "IANA name, such as Europe/London" },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "phone": { "type": "string", "description": "The venue's own number, shown to groups too large to book online" },
+    "phoneCountryCode": { "type": "string", "pattern": "^[1-9]\\d{0,2}$", "description": "Added to guest numbers typed without one. Default 44, the UK" },
+    "services": {
+      "type": "array", "minItems": 1,
+      "description": "When guests can start. Use either starts (fixed sittings) or from, lastStart and everyMinutes (flexible). Times may run past midnight and stay on the earlier day.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "days"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "days": { "$ref": "#/definitions/days" },
+          "starts": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/time" } },
+          "from": { "$ref": "#/definitions/time" },
+          "lastStart": { "$ref": "#/definitions/time" },
+          "everyMinutes": { "type": "integer", "minimum": 15, "maximum": 240 }
+        }
+      }
+    },
+    "stay": {
+      "type": "array", "minItems": 1,
+      "description": "How long a table is kept, by party size, including the reset time",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["maxParty", "minutes"],
+        "properties": {
+          "maxParty": { "type": "integer", "minimum": 1 },
+          "minutes": { "type": "integer", "minimum": 30, "maximum": 600 }
+        }
+      }
+    },
+    "resetMinutes": { "type": "integer", "minimum": 0, "maximum": 60, "description": "Part of the stay, not added to it. Guests are told their table is theirs until this long before the end" },
+    "closedDates": { "type": "array", "items": { "$ref": "#/definitions/date" } },
+    "booking": {
+      "type": "object", "additionalProperties": false,
+      "required": ["daysAhead", "closesMinutesBefore", "maxPerPhone", "maxArrivalsPer30Min"],
+      "properties": {
+        "daysAhead": { "type": "integer", "minimum": 0, "maximum": 365 },
+        "closesMinutesBefore": { "type": "integer", "minimum": 0, "maximum": 2880 },
+        "maxPerPhone": { "type": ["integer", "null"], "minimum": 1, "description": "Upcoming bookings allowed per phone number. null for no limit" },
+        "maxArrivalsPer30Min": { "type": ["integer", "null"], "minimum": 1, "description": "Guests who may start in the same half hour. null for no limit" }
+      }
+    },
+    "website": {
+      "type": "object", "additionalProperties": false, "required": ["embedOn", "colour", "font"],
+      "properties": {
+        "embedOn": { "type": "array", "description": "Website addresses allowed to show the booking form",
+          "items": { "type": "string", "pattern": "^https?://[A-Za-z0-9.-]+(:\\d+)?$" } },
+        "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "font": { "type": "string", "pattern": "^[A-Za-z0-9 ,'\"-]+$" }
+      }
+    },
+    "layouts": {
+      "type": "array", "minItems": 1, "description": "Which floor plan applies from which date",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["from", "use"],
+        "properties": {
+          "from": { "$ref": "#/definitions/date" },
+          "use": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "File name in venue/layouts, without .json" }
+        }
+      }
+    },
+    "keepDetailsDays": { "type": "integer", "minimum": 1, "maximum": 365, "description": "Guest details are erased this many days after the visit. Default 30" },
+    "depositRefundHours": { "type": "integer", "minimum": 0, "maximum": 336, "description": "Guests who cancel at least this many hours before get their deposit back. Default 24" },
+    "deposits": {
+      "type": "array",
+      "description": "Prepaid amounts per guest, taken off the bill if they come and kept if they do not. The largest matching rule applies. Payment itself is simulated until Stripe is connected: docs/DEPOSITS.md",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "perPersonMinor"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Shown to guests, such as Royal Ascot" },
+          "dates": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/date" }, "description": "Exact dates it applies on" },
+          "days": { "$ref": "#/definitions/days" },
+          "minParty": { "type": "integer", "minimum": 1, "description": "Smallest group it applies to. Leave out for every booking" },
+          "perPersonMinor": { "type": "integer", "minimum": 30, "maximum": 100000, "description": "In pence: 500 is £5" }
+        }
+      }
+    }
+  }
+}
