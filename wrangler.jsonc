@@ -17,13 +17,14 @@
     "run_worker_first": ["/api/*", "/staff*"]
   },
 
-  // The deploy button creates a real database and fills in its ID.
+  // This ID is the public demo's own database. The deploy button creates a new one for you
+  // and fills in its ID. Deploying without the button? Put your own database's ID here.
   // The Worker creates its own tables the first time it is used.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "table-bookings",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "fa4c881f-e864-4b67-8bed-3a74effd9288"
     }
   ],
   "ratelimits": [
