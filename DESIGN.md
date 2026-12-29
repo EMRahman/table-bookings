@@ -335,7 +335,7 @@ The arrivals cap and closures are checked inside the same transaction, so simult
 
 **Walk-ins and blocked tables** are ordinary claims made by staff. **Closing the venue** is one `blocked` booking for table `*`, which every new booking checks for. It leaves existing bookings in place and tells staff who to call, and a table cannot reopen when someone cancels during the closure.
 
-The tests run the real Worker against a local D1 database, with simultaneous requests at overlapping joins and times. `npm run simulate` goes further, with hundreds of guests and staff at once. Neither has been run on Cloudflare itself yet.
+The tests run the real Worker against a local D1 database, with simultaneous requests at overlapping joins and times. `npm run simulate` goes further, with hundreds of guests and several staff at once; see the [simulation log](docs/SIMULATIONS.md). Neither has been run on Cloudflare itself yet.
 
 ## API
 
@@ -429,4 +429,4 @@ Each business has its own allowance, so one venue's traffic never affects anothe
 
 - **Licence: MIT.** The repository must be public for the deploy button. MIT is the simplest choice and lets anyone reuse it, including competitors.
 - **Fixed sittings in the demo.** A full room ordering at 19:00 is hard on a kitchen. A venue that finds this can cap arrivals per 30 minutes with flexible starts, or start half the room at 17:30, 19:30 and 21:30.
-- **The demo room is a real layout.** The pillars and which tables join are read from a sketch, and still to be confirmed.
+- **The demo room is a real layout.** The pillars and which tables join were read from a sketch and confirmed by the owner.

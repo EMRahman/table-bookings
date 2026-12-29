@@ -57,6 +57,8 @@ npm run use-example cafe   # start from the restaurant, bar or cafe example
 npm test && npm run typecheck
 ```
 
+Results of past simulations are in the [simulation log](docs/SIMULATIONS.md).
+
 To deploy without the button: `npx wrangler d1 create table-bookings`, put the ID it prints in `wrangler.jsonc`, then `npm run deploy`.
 
 ## Adding it to a website
