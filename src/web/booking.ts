@@ -37,12 +37,18 @@ function draw(b: GuestBooking, refundable: boolean, id: string, secret: string, 
       : refundable ? `Your ${money(b.depositMinor)} deposit will be refunded.`
         : `It is less than ${refundHours(settings)} hours before your booking, so we keep the ${money(b.depositMinor)} deposit.`),
     el("div", { class: "actions" }, go, el("button", { type: "button", class: "button", onclick: () => { sure.hidden = true; } }, "Keep my booking")));
+  const forget = el("button", { type: "button", class: "link" }, "Remove my allergy details") as HTMLButtonElement;
+  forget.addEventListener("click", () => void busy(forget, problem, async () => {
+    const result = await api<{ booking: GuestBooking }>(`/api/bookings/${id}/forget-allergies`, { body: {}, secret });
+    draw(result.booking, refundable, id, secret, messages);
+  }));
   fill($("main"), el("section", { class: "confirmed" },
     el("h2", {}, HEADINGS[b.status] ?? "Your booking"),
     el("p", { class: "ref" }, el("span", {}, "Reference"), el("strong", {}, b.ref)),
     facts(b, [["Name", b.name], ["Deposit", depositLine(b)]]),
     b.status === "confirmed" && el("div", { class: "actions" }, calendarButton(b, location.href), copyButton(location.href),
       el("button", { type: "button", class: "button", onclick: () => { sure.hidden = false; } }, "Cancel booking")),
+    b.hasAllergies && el("p", {}, "We have the allergy details you gave us. ", forget),
     sure, problem,
     b.status !== "confirmed" && b.status !== "seated" && el("p", {}, el("a", { class: "button primary", href: "/#book" }, "Book a table")),
     stubMessages(messages)));

@@ -22,3 +22,9 @@ it("lets only the allowed websites embed the booking form, and nobody embed the 
   expect(ancestors["/booking"]).toBe("'none'");
   expect(ancestors["/pay"]).toBe("'none'");
 });
+
+it("shows the privacy notice as unfinished until the venue gives its details", () => {
+  const html = readFileSync(`${root}dist/privacy.html`, "utf8");
+  expect(html).toContain("Not finished.");
+  expect(html).toMatch(/Information Commissioner's Office/);
+});

@@ -51,7 +51,9 @@
       <label><span>Name</span><input id="name" name="name" autocomplete="name" maxlength="80" required></label>
       <label><span>Phone</span><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40" required></label>
       <label><span>Email <small>(optional)</small></span><input id="email" name="email" type="email" autocomplete="email" maxlength="200"></label>
-      <label><span>Notes <small>(optional). Allergies, high chairs, birthdays</small></span><textarea name="notes" rows="3" maxlength="500"></textarea></label>
+      <label><span>Notes <small>(optional). High chairs, birthdays</small></span><textarea name="notes" rows="3" maxlength="500"></textarea></label>
+      <label><span>Allergies <small>(optional). Please do not name anyone</small></span><textarea id="allergies" name="allergies" rows="2" maxlength="300"></textarea></label>
+      <label id="allergies-agree" class="tick" hidden><input type="checkbox" name="allergiesOk"><span>I agree to {{name}} using these allergy details, which are health information, to look after my group. I can remove them at any time from my booking page.</span></label>
       <p id="deposit-terms"></p>
       <p><small>We use these details only for your booking and erase them {{keepDays}} days after your visit. <a href="/privacy" target="_blank">Privacy notice</a></small></p>
       <p id="form-problem" class="problem" role="alert"></p>

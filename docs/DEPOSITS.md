@@ -72,5 +72,6 @@ return new Response("ok");
 
 ## Before charging anyone
 
+- Add Stripe to the privacy notice (`src/web/pages/privacy.html`): what it receives and why. Do not send it the guest's private link.
 - Say the terms before payment. The form shows the amount, the refund deadline and that a no-show's deposit is kept. Check that this suits the venue and UK consumer rules.
 - Check whether Stripe keeps its fee on refunds. On a £5 deposit the fee matters.

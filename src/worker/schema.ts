@@ -2,10 +2,11 @@
 // D1 among their default permissions, so relying on the build to do it could break the
 // one-click deploy.
 import init from "../../migrations/0001_init.sql";
+import allergies from "../../migrations/0002_allergies.sql";
 import { isDemo, type Env } from "./env.ts";
 import { purgeDemo } from "./store.ts";
 
-const MIGRATIONS = [init];
+const MIGRATIONS = [init, allergies];
 
 const statements = (sql: string) =>
   sql.replace(/^\s*--.*$/gm, "").split(/;\s*(?:\n|$)/).map((s) => s.trim()).filter(Boolean);

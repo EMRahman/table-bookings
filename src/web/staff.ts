@@ -6,7 +6,7 @@ import { venue } from "../generated/venue.ts";
 import { $, api, busy, el, fill } from "./dom.ts";
 
 const { settings } = venue;
-type Mode = "add" | "block" | "close" | "move";
+type Mode = "add" | "block" | "close" | "move" | "edit";
 
 let date = "";
 let today = "";
@@ -15,6 +15,7 @@ let at = 0;
 let mode: Mode = "add";
 let unit = "";
 let moving: StaffBooking | null = null;
+let editing: StaffBooking | null = null;
 let atChosen = false;
 
 const STATUS: Record<string, string> = { held: "Booking now", confirmed: "Expected", seated: "Seated", completed: "Left", no_show: "No-show", cancelled: "Cancelled", blocked: "Blocked" };
@@ -73,11 +74,17 @@ function action(label: string, work: () => Promise<void>, sure = false): HTMLEle
 function card(b: StaffBooking, showDate = false): HTMLElement {
   const status = (to: string) => act(`/api/staff/bookings/${encodeURIComponent(b.id)}/status`, { status: to });
   const actions: HTMLElement[] = [];
+  const finished = ["completed", "no_show", "cancelled"].includes(b.status);
   if (b.status === "confirmed") actions.push(action("Seat", status("seated")), action("No-show", status("no_show")));
   if (b.status === "seated") actions.push(action("Left", status("completed")), action("Not seated", status("confirmed")));
   if (b.status === "confirmed" || b.status === "seated") actions.push(action("Move", async () => startMove(b)));
   if (b.status === "confirmed") actions.push(action("Cancel", status("cancelled"), true));
   if (["completed", "no_show", "cancelled"].includes(b.status) && b.depositStatus !== "refunded" && b.date >= today) actions.push(action("Bring back", status(b.status === "completed" ? "seated" : "confirmed")));
+  if (finished || ["confirmed", "seated"].includes(b.status)) {
+    actions.push(action("Edit details", async () => startEdit(b)));
+    if (finished || b.date < today) actions.push(action("Erase details", async () => { await api(`/api/staff/bookings/${encodeURIComponent(b.id)}/erase`, { body: {} }); fill($("found")); await load(); }, true));
+  }
+  if (b.erased) actions.length = 0;
   if (b.status === "blocked") actions.push(action("Remove", status("cancelled"), true));
   const paid = deposit(b);
   return el("li", { class: `card is-${b.status}${b.needsTable ? " needs-table" : ""}` },
@@ -85,9 +92,10 @@ function card(b: StaffBooking, showDate = false): HTMLElement {
       el("strong", { class: "card-table" }, b.unit === "*" ? "All" : b.unit),
       el("div", { class: "card-who" },
         el("strong", {}, b.status === "blocked" ? (b.name ?? (b.unit === "*" ? "Closed" : "Blocked")) : (b.name ?? (b.status === "held" ? "Someone is booking" : "Details erased"))),
-        el("span", {}, [showDate && formatDate(b.date, "short"), `${formatTime(b.start)}–${formatTime(b.end)}`, b.party > 0 && `${b.party} ${b.party === 1 ? "guest" : "guests"}`, b.status !== "blocked" && b.ref].filter(Boolean).join(" · "))),
+        el("span", {}, [showDate && formatDate(b.date, "short"), `${formatTime(b.start)}–${formatTime(b.end)}`, b.party > 0 && `${b.party} ${b.party === 1 ? "guest" : "guests"}`, b.status !== "blocked" && !b.erased && b.ref].filter(Boolean).join(" · "))),
       el("span", { class: "badge" }, b.needsTable ? "Needs a table" : STATUS[b.status] ?? b.status)),
     b.phone && el("p", { class: "contact" }, b.phone.startsWith("+") ? el("a", { href: `tel:${b.phone}` }, b.phone) : b.phone, b.email ? ` · ${b.email}` : ""),
+    b.allergies && el("p", { class: "allergy" }, `Allergies: ${b.allergies}`),
     b.notes && el("p", { class: "note-text" }, b.notes),
     paid && el("p", { class: `paid is-${b.depositStatus}` }, paid),
     actions.length > 0 && el("div", { class: "card-actions" }, ...actions));
@@ -166,39 +174,50 @@ let drawnForm = "";
 
 function drawForm(force = false): void {
   // Leave the form alone on a refresh, so nobody loses what they are typing.
-  const key = JSON.stringify([mode, date, at, unit, moving?.id]);
+  const key = JSON.stringify([mode, date, at, unit, moving?.id, editing?.id]);
   if (!force && key === drawnForm) return;
   const typed = Object.fromEntries([...$("panel").querySelectorAll<HTMLInputElement>("input[name], select[name='party']")].map((i) => [i.name, i.value]));
   drawnForm = key;
   for (const b of $("modes").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
-  $("modes").hidden = mode === "move";
+  $("modes").hidden = mode === "move" || mode === "edit";
   const layout = layoutOn(venue, date);
   if (!layout) return fill($("panel"));
   const units = unitsOf(layout);
   // Made afresh each time: one element cannot sit in two forms.
-  const table = () => el("select", { name: "unit", "data-key": "unit", required: true, onchange: (e: Event) => { unit = (e.target as HTMLSelectElement).value; drawPlan(); drawnForm = JSON.stringify([mode, date, at, unit, moving?.id]); } },
+  const table = () => el("select", { name: "unit", "data-key": "unit", required: true, onchange: (e: Event) => { unit = (e.target as HTMLSelectElement).value; drawPlan(); drawnForm = JSON.stringify([mode, date, at, unit, moving?.id, editing?.id]); } },
     el("option", { value: "" }, "Choose, or tap the plan"),
     ...units.map((u) => el("option", { value: u.id, selected: u.id === unit }, `${u.tables.join(" + ")} (seats ${u.seats})`)));
   const text = (name: string, attrs = {}) => el("input", { name, value: typed[name] ?? "", "data-key": name, ...attrs });
   const problem = el("p", { class: "problem", role: "alert" });
-  const save = el("button", { class: "button primary" }, { add: "Add", block: "Block table", close: "Close the venue", move: "Move booking" }[mode]) as HTMLButtonElement;
+  const save = el("button", { class: "button primary" }, { add: "Add", block: "Block table", close: "Close the venue", move: "Move booking", edit: "Save details" }[mode]) as HTMLButtonElement;
   const longest = Math.max(...settings.stay.map((s) => s.minutes));
+  const allergies = (was = "") => [
+    field("Allergies", text("allergies", { maxlength: 300, value: typed.allergies ?? was })),
+    el("label", { class: "tick" }, el("input", { type: "checkbox", name: "allergiesOk" }), el("span", {}, "The guest agreed to us noting their allergies")),
+  ];
   const fields: Record<Mode, () => HTMLElement[]> = {
     add: () => [
       field("Time", timeSelect("start", at)), field("Guests", text("party", { type: "number", min: 1, max: 200, value: typed.party || 2, required: true })), field("Table", table()),
       field("Stay", el("select", { name: "minutes" }, el("option", { value: "" }, "Usual length"), ...Array.from({ length: longest / BLOCK }, (_, i) => (i + 1) * BLOCK).map((m) => el("option", { value: m }, `${Math.floor(m / 60) ? `${Math.floor(m / 60)} h ` : ""}${m % 60 ? `${m % 60} min` : ""}`)))),
-      field("Name", text("name", { placeholder: "Walk-in", maxlength: 80 })), field("Phone", text("phone", { type: "tel" })), field("Notes", text("notes", { maxlength: 500 })),
+      field("Name", text("name", { placeholder: "Walk-in", maxlength: 80 })), field("Phone", text("phone", { type: "tel" })), field("Notes", text("notes", { maxlength: 500 })), ...allergies(),
       el("label", { class: "tick" }, el("input", { type: "checkbox", name: "seated", checked: date === today }), el("span", {}, "They are here now")),
     ],
     block: () => [field("Table", table()), field("From", timeSelect("start", at)), field("Until", timeSelect("end", at + stayFor(settings, 2), longest)), field("Reason", text("reason", { placeholder: "Broken leg", maxlength: 80 }))],
     close: () => [field("From", timeSelect("start", at)), field("Until", timeSelect("end", times().at(-1)!, longest)), field("Reason", text("reason", { placeholder: "Private party", maxlength: 80 }))],
     move: () => [field("Date", el("input", { type: "date", name: "date", value: date, min: today, required: true })), field("Time", timeSelect("start", moving?.start ?? at)), field("Table", table())],
+    edit: () => [
+      field("Name", text("name", { maxlength: 80, required: true, value: typed.name ?? editing?.name ?? "" })), field("Phone", text("phone", { type: "tel", value: typed.phone ?? editing?.phone ?? "" })),
+      field("Email", text("email", { type: "email", maxlength: 200, value: typed.email ?? editing?.email ?? "" })), field("Notes", text("notes", { maxlength: 500, value: typed.notes ?? editing?.notes ?? "" })),
+      ...allergies(editing?.allergies ?? ""),
+    ],
   };
   const form = el("form", {},
     mode === "move" && moving && el("p", {}, `Moving ${moving.name ?? moving.ref}, ${moving.party} guests, from table ${moving.unit} at ${formatTime(moving.start)}.`),
+    mode === "edit" && editing && el("p", {}, $("demo").hidden ? `Correcting the details for ${editing.ref}, ${formatDate(editing.date, "short")} at ${formatTime(editing.start)}.` : "Anyone can open this demo, so changes to details are not saved here."),
     mode === "close" && el("p", {}, "Stops new bookings. Anyone already booked stays booked until you move or cancel them."),
     ...fields[mode](), problem,
-    el("div", { class: "actions" }, save, mode === "move" && el("button", { type: "button", class: "button", onclick: () => { moving = null; mode = "add"; unit = ""; draw(); } }, "Stop moving")));
+    el("div", { class: "actions" }, save, mode === "move" && el("button", { type: "button", class: "button", onclick: () => { moving = null; mode = "add"; unit = ""; draw(); } }, "Stop moving"),
+      mode === "edit" && el("button", { type: "button", class: "button", onclick: () => { stopEditing(); draw(); } }, "Stop editing")));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     void busy(save, problem, async () => {
@@ -206,8 +225,13 @@ function drawForm(force = false): void {
       const start = Number(f.start);
       let done = "";
       if (mode === "add") {
-        await api("/api/staff/bookings", { body: { date, start, party: Number(f.party), unit: f.unit, minutes: f.minutes ? Number(f.minutes) : null, name: f.name, phone: f.phone, notes: f.notes, seated: f.seated === "on" } });
+        await api("/api/staff/bookings", { body: { date, start, party: Number(f.party), unit: f.unit, minutes: f.minutes ? Number(f.minutes) : null, name: f.name, phone: f.phone, notes: f.notes, allergies: f.allergies, allergiesOk: f.allergiesOk === "on", seated: f.seated === "on" } });
         done = `Added at ${formatTime(start)}, table ${f.unit}.`;
+      } else if (mode === "edit") {
+        await api(`/api/staff/bookings/${encodeURIComponent(editing!.id)}/details`, { body: { name: f.name, phone: f.phone, email: f.email, notes: f.notes, allergies: f.allergies, allergiesOk: f.allergiesOk === "on" } });
+        done = `Saved the details for ${editing!.ref}.`;
+        fill($("found"));
+        stopEditing();
       } else if (mode === "move") {
         await api(`/api/staff/bookings/${encodeURIComponent(moving!.id)}/move`, { body: { date: f.date, start, unit: f.unit } });
         done = `Moved to table ${f.unit} at ${formatTime(start)}.`;
@@ -228,7 +252,23 @@ function drawForm(force = false): void {
   fill($("panel"), form);
 }
 
+function startEdit(b: StaffBooking): void {
+  $("panel").replaceChildren(); // so nothing typed for someone else is carried over
+  moving = null;
+  editing = b;
+  mode = "edit";
+  drawForm(true);
+  $("panel").scrollIntoView({ block: "nearest" });
+}
+
+function stopEditing(): void {
+  $("panel").replaceChildren();
+  editing = null;
+  mode = "add";
+}
+
 function startMove(b: StaffBooking): void {
+  editing = null;
   moving = b;
   mode = "move";
   unit = "";
@@ -269,7 +309,7 @@ $("search").addEventListener("submit", (e) => {
   const q = new FormData(e.target as HTMLFormElement).get("q") as string;
   void busy($("find") as HTMLButtonElement, $("problem"), async () => {
     if (q.trim().length < 2) return fill($("found"));
-    const { bookings: found } = await api<{ bookings: StaffBooking[] }>(`/api/staff/search?q=${encodeURIComponent(q)}`);
+    const { bookings: found } = await api<{ bookings: StaffBooking[] }>("/api/staff/search", { body: { q } });
     fill($("found"), el("div", { class: "found" },
       el("p", {}, el("strong", {}, found.length ? `${found.length} found` : "Nothing found"), " ", el("button", { type: "button", class: "link", onclick: () => fill($("found")) }, "Close")),
       el("ul", {}, ...found.map((b) => card(b, true)))));

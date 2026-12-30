@@ -47,7 +47,11 @@ write(join(dist, "book.css"), await tidy(theme + css("plan") + css("base") + css
 write(join(dist, "desk.css"), await tidy(theme + css("plan") + css("base") + css("staff")));
 
 const current = venue.layouts[layoutNameOn(settings, new Date().toISOString().slice(0, 10))!]!;
+const { privacy } = settings;
 const words: Record<string, string> = {
+  notReady: privacy ? "" : `<p class="save"><strong>Not finished.</strong> ${escapeXml(settings.name)} has not added its contact details yet, so it cannot take real bookings. If this is the demo, please do not enter real details.</p>`,
+  controller: escapeXml(privacy ? `${privacy.legalName}, ${privacy.address}` : settings.name),
+  contact: privacy ? `<a href="mailto:${escapeXml(privacy.email)}">${escapeXml(privacy.email)}</a>${settings.phone ? escapeXml(` or ${settings.phone}`) : ""}` : settings.phone ? escapeXml(settings.phone) : "the venue",
   name: escapeXml(settings.name),
   phone: settings.phone ? escapeXml(` on ${settings.phone}`) : "",
   splashTitle: escapeXml(SPLASH_TITLE),

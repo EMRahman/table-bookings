@@ -7,13 +7,14 @@ import { isDemo, type Env } from "./env.ts";
 import { json, Problem, readBody, text, whole } from "./http.ts";
 import { requireStaff, type Staff } from "./access.ts";
 import { fillEmptyDemo } from "./diary.ts";
-import { siteStatus } from "./guest.ts";
+import { allergiesFrom, emailFrom, siteStatus } from "./guest.ts";
 import { notify } from "./notify.ts";
 import { refund } from "./payments.ts";
-import { ACTIVE, closeBooking, createBooking, getBooking, hash, newSecret, placeBooking, setSeated, WHOLE_VENUE, type Row } from "./store.ts";
+import { ACTIVE, closeBooking, createBooking, eraseBooking, getBooking, hash, isErased, newSecret, placeBooking, saveDetails, setSeated, WHOLE_VENUE, type Row } from "./store.ts";
 
 const { settings } = venue;
 const madeUp = (b: Row) => b.id.startsWith("demo-");
+const ASK_FIRST = "Allergies are health details. Tick to say the guest agreed to you noting them, or leave them out.";
 
 function staffView(b: Row, staff: Staff): StaffBooking {
   const hide = staff.hideDetails && !madeUp(b) && b.status !== "blocked";
@@ -21,9 +22,17 @@ function staffView(b: Row, staff: Staff): StaffBooking {
   return {
     id: b.id, ref: b.ref, date: b.service_date, start: b.start_min, end: b.end_min, unit: b.unit_id, party: b.party_size,
     status: b.status, expiresAt: b.expires_at, depositMinor: b.deposit_minor, depositStatus: b.deposit_status,
-    name: hide && b.name ? `${b.name.slice(0, 1)}…` : b.name, phone: mask(b.phone), email: mask(b.email), notes: mask(b.notes),
+    name: hide && b.name ? `${b.name.slice(0, 1)}…` : b.name, phone: mask(b.phone), email: mask(b.email), notes: mask(b.notes), allergies: mask(b.allergies),
+    hasAllergies: !!b.allergies, erased: isErased(b),
     needsTable: b.unit_id !== WHOLE_VENUE && ["confirmed", "seated"].includes(b.status) && !hasTable(venue, b.service_date, b.unit_id),
   };
+}
+
+function phoneFrom(body: Record<string, unknown>): string | null {
+  const typed = text(body, "phone", 40);
+  const phone = typed && normalisePhone(typed, settings.phoneCountryCode);
+  if (typed && !phone) throw new Problem(400, "phone", "Check the phone number, or leave it empty.");
+  return phone;
 }
 
 function time(body: Record<string, unknown>, field: string): number {
@@ -59,14 +68,11 @@ async function add(env: Env, db: D1Database, body: Record<string, unknown>, now:
   const party = whole(body, "party", 1, 200);
   const minutes = body.minutes === undefined || body.minutes === null ? stayFor(settings, party) : time(body, "minutes");
   if (minutes < BLOCK) throw new Problem(400, "bad_request", "The stay is too short.");
-  const typed = text(body, "phone", 40);
-  const phone = typed && normalisePhone(typed, settings.phoneCountryCode);
-  if (typed && !phone) throw new Problem(400, "phone", "Check the phone number, or leave it empty.");
   const id = crypto.randomUUID();
   outcome(await createBooking(db, {
     id, tokenHash: await hash(newSecret()), date: day, start, end: start + minutes, unit: unitOn(day, body.unit, party), party,
     status: body.seated === true ? "seated" : "confirmed", expiresAt: null,
-    name: text(body, "name", 80) ?? "Walk-in", phone, notes: text(body, "notes", 500), demo: isDemo(env),
+    name: text(body, "name", 80) ?? "Walk-in", phone: phoneFrom(body), notes: text(body, "notes", 500), allergies: allergiesFrom(body, ASK_FIRST), demo: isDemo(env),
   }, now));
   return id;
 }
@@ -127,6 +133,13 @@ async function move(db: D1Database, row: Row, body: Record<string, unknown>, now
   }, now));
 }
 
+async function correct(db: D1Database, row: Row, body: Record<string, unknown>, now: number): Promise<void> {
+  const name = text(body, "name", 80);
+  if (!name) throw new Problem(400, "name", "Please enter a name.");
+  const guest = { name, phone: phoneFrom(body), email: emailFrom(body), notes: text(body, "notes", 500), allergies: allergiesFrom(body, ASK_FIRST, row.allergies) };
+  if (!(await saveDetails(db, row.id, guest, now))) throw new Problem(409, "changed", "There are no guest details here to change.");
+}
+
 export async function staffApi(request: Request, env: Env, path: string, now: number): Promise<Response | null> {
   const staff = await requireStaff(request, env);
   if (!env.DB) throw new Problem(503, "preview", "This preview has no bookings database, so the staff page is empty.");
@@ -143,18 +156,6 @@ export async function staffApi(request: Request, env: Env, path: string, now: nu
         .bind(shown, now).all<Row>();
       return json({ today, date: shown, status: siteStatus(env), bookings: results.filter((b) => b.status !== "cancelled" || b.phone || b.name).map((b) => staffView(b, staff)) });
     }
-    if (path === "/api/staff/search") {
-      const q = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, 80);
-      if (q.length < 2) return json({ bookings: [] });
-      const like = (v: string) => `%${v.replace(/[\\%_]/g, "\\$&")}%`;
-      const digits = normalisePhone(q, settings.phoneCountryCode) ?? q.replace(/[\s+]/g, "").replace(/^0/, "");
-      const phone = /^\+?\d{3,}$/.test(digits) ? like(digits) : null;
-      // In the public demo, search only the made-up bookings: a match would give someone away.
-      const { results } = await db.prepare(`SELECT * FROM bookings WHERE (name LIKE ?1 ESCAPE '\\' OR ref = ?2 OR (?3 IS NOT NULL AND phone LIKE ?3 ESCAPE '\\'))
-        AND status NOT IN ('blocked','expired','held') ${staff.hideDetails ? "AND id LIKE 'demo-%'" : ""} ORDER BY service_date DESC, start_min LIMIT 30`)
-        .bind(like(q), q.toUpperCase(), phone).all<Row>();
-      return json({ bookings: results.map((b) => staffView(b, staff)) });
-    }
     return null;
   }
   if (request.method !== "POST") return null;
@@ -163,11 +164,33 @@ export async function staffApi(request: Request, env: Env, path: string, now: nu
   const body = await readBody(request);
   if (path === "/api/staff/bookings") return json({ id: await add(env, db, body, now) }, 201);
   if (path === "/api/staff/blocks") return json(await block(env, db, body, now), 201);
-  const action = /^\/api\/staff\/bookings\/([\w+*-]+)\/(status|move)$/.exec(decodeURIComponent(path));
+  // Sent in the body, not the address, because addresses end up in logs.
+  if (path === "/api/staff/search") {
+    const q = text(body, "q", 80) ?? "";
+    if (q.length < 2) return json({ bookings: [] });
+    const like = (v: string) => `%${v.replace(/[\\%_]/g, "\\$&")}%`;
+    const digits = normalisePhone(q, settings.phoneCountryCode) ?? q.replace(/[\s+]/g, "").replace(/^0/, "");
+    const phone = /^\+?\d{3,}$/.test(digits) ? like(digits) : null;
+    // In the public demo, search only the made-up bookings: a match would give someone away.
+    const { results } = await db.prepare(`SELECT * FROM bookings WHERE (name LIKE ?1 ESCAPE '\\' OR email LIKE ?1 ESCAPE '\\' OR ref = ?2 OR (?3 IS NOT NULL AND phone LIKE ?3 ESCAPE '\\'))
+      AND status NOT IN ('blocked','expired','held') ${staff.hideDetails ? "AND id LIKE 'demo-%'" : ""} ORDER BY service_date DESC, start_min LIMIT 30`)
+      .bind(like(q), q.toUpperCase(), phone).all<Row>();
+    return json({ bookings: results.map((b) => staffView(b, staff)) });
+  }
+  const action = /^\/api\/staff\/bookings\/([\w+*-]+)\/(status|move|details|erase)$/.exec(decodeURIComponent(path));
   if (!action) return null;
   const row = await getBooking(db, action[1]!);
   if (!row) throw new Problem(404, "not_found", "That booking no longer exists.");
-  if (action[2] === "move") await move(db, row, body, now);
+  if (isErased(row)) throw new Problem(409, "erased", "This guest's details were erased, so the booking cannot be changed. Add a new one.");
+  if (action[2] === "erase") {
+    if (!(await eraseBooking(db, row.id, today))) throw new Problem(409, "not_finished", "This booking is not finished. Cancel it first, then erase the details.");
+    return json({ erased: true }); // the row has a new ID now, so there is nothing to send back
+  }
+  if (action[2] === "details") {
+    // Otherwise any visitor could write something for everyone else to read.
+    if (staff.hideDetails) throw new Problem(403, "demo", "Anyone can open this demo, so names and notes cannot be changed here.");
+    await correct(db, row, body, now);
+  } else if (action[2] === "move") await move(db, row, body, now);
   else await setStatus(env, db, row, body.status, now);
   return json({ booking: staffView((await getBooking(db, row.id))!, staff) });
 }

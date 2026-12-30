@@ -47,6 +47,8 @@ export interface Settings {
   website: { embedOn: string[]; colour: string; font: string };
   layouts: { from: string; use: string }[];
   keepDetailsDays?: number;
+  /** Who guests contact about their details. Shown on /privacy. A real venue stays shut without it. */
+  privacy?: { legalName: string; address: string; email: string };
   deposits?: DepositRule[];
   /** Guests who cancel at least this long before get their deposit back. */
   depositRefundHours?: number;
@@ -130,7 +132,7 @@ export interface SiteStatus {
   /** False when a deposit is needed but no payment provider is connected. */
   depositsWork: boolean;
   turnstileSiteKey: string | null;
-  missing: ("database" | "turnstile" | "access")[];
+  missing: ("database" | "turnstile" | "access" | "privacy")[];
 }
 
 export interface StubMessage {
@@ -149,6 +151,8 @@ export interface GuestBooking {
   party: number;
   status: string;
   name: string | null;
+  /** Whether we hold allergies, so the guest can remove them. Not what they are. */
+  hasAllergies: boolean;
   depositMinor: number;
   depositStatus: DepositStatus;
 }
@@ -157,6 +161,8 @@ export interface StaffBooking extends GuestBooking {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  allergies: string | null;
+  erased: boolean;
   expiresAt: number | null;
   /** The booked table no longer exists in that day's layout. */
   needsTable: boolean;

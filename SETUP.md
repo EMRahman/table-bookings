@@ -34,7 +34,8 @@ Ask for the room (a photo or sketch is fine), hours, length of stay, and which t
 Also:
 
 - Remove the example `deposits` unless they want them **and** will connect payments. Until then those days cannot be booked online.
-- Rewrite `src/web/pages/privacy.html` with them. It is a template, not legal advice.
+- Add `privacy` to `venue/settings.json`: the business's legal name, address and an email someone reads. These appear on the public privacy notice, and bookings stay shut without them.
+- Read `/privacy` through with the owner and change anything in `src/web/pages/privacy.html` that is not true for them. It is a starting point, not legal advice.
 
 ## 5. Bot protection
 
@@ -61,7 +62,12 @@ They add a policy that allows only the staff's email addresses. Then they add tw
 
 Check: a private browser window at `/staff` asks for a login, and `/api/staff/day` does not show bookings.
 
+Give each person their own email in the policy, never a shared one, and remove anyone who leaves the same day.
+
 ## 7. Go live
+
+First go through [Looking after guests' details](#looking-after-guests-details) with the owner.
+
 
 Change `DEMO_MODE` to `"false"` at the top level of `wrangler.jsonc`, in a pull request. Leave the one inside `previews` as `"true"`. This is the only edit outside `venue/` and the privacy page.
 
@@ -75,6 +81,33 @@ The owner pastes the two lines from the README where the form should go, or you 
 
 The owner makes a booking, finds it on the staff page, opens the private link and cancels it.
 
+## Looking after guests' details
+
+The venue is responsible for its guests' details under UK GDPR. The regulator is the Information Commissioner's Office (ICO), which has [plain advice for small organisations](https://ico.org.uk/for-organisations/advice-for-small-organisations/). This list is not legal advice.
+
+**Before going live, the owner:**
+
+- **Checks the ICO fee.** Most venues taking bookings will probably have to pay it: £52 a year for the smallest, £78 for the next size up (December 2026). The [ICO's site](https://ico.org.uk/for-organisations/data-protection-fee/) has a self-assessment.
+- **Keeps a short record** of what is held, why, for how long and who else handles it. The privacy notice covers most of it. Add why "legitimate interests" is fair to guests for the bot check and the limit per phone number.
+- **Saves a copy of [Cloudflare's data processing terms](https://www.cloudflare.com/cloudflare-customer-dpa/)** and checks that they apply to their account.
+- **Chooses who deals with** requests, complaints and lost details.
+
+**Day to day, staff should know:**
+
+| When | Do this |
+|---|---|
+| Someone books by phone | Say "our privacy notice is on the booking page". Note allergies only if they agree, and tick the box to say so |
+| A guest asks what you hold | Check who they are, find them on the staff page by name, phone or email, and send a copy within a month |
+| A guest asks for a correction | **Edit details** on their booking |
+| A guest asks to be erased | **Erase details**. An upcoming booking has to be cancelled first. It cannot be undone |
+| A guest complains about their details | Confirm you have it within 30 days, look into it, tell them the outcome, and keep a note |
+| Details are lost, stolen or seen by the wrong person | Tell the owner at once. If guests could be harmed, the ICO must be told within 72 hours |
+| The printed list is finished with | Shred it. It has phone numbers and allergies on it |
+
+- **Do not use booking details for marketing.** That needs a separate opt-in, which this system does not have.
+- **After restoring the database from a Cloudflare backup,** erase again anyone who asked to be erased since that backup. The nightly job only repeats the automatic erasing.
+- **When you connect payments, texts or email,** add the provider to the privacy notice first.
+
 ## Checks before each deploy
 
 `npm run deploy` stops if a change would leave a future booking without its table. For that it needs to read the database, which Cloudflare's automatic builds may not be allowed to do. If the build log says "Could not read the bookings", the owner can edit the build's API token (**My Profile > API Tokens**) and add **Account > D1 > Read**.
@@ -84,5 +117,5 @@ Without it, deploys still work. A booking that loses its table shows as "Needs a
 ## Good to know
 
 - **The free plan stops at 100,000 requests a day**, and nobody can book until midnight UTC. Once the venue depends on this, the $5 a month plan removes that limit.
-- **Print the evening's list before service**, in case the internet fails.
+- **Print the evening's list before service**, in case the internet fails. Shred it afterwards.
 - Previews of pull requests show made-up bookings and have no database, so trying a change cannot touch the real diary.

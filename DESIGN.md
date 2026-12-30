@@ -212,7 +212,7 @@ The agent acts as the guide. The owner opens the starter's setup page and tells 
 
 **One thing to warn owners about:** Cloudflare asks for payment details when setting up Access, even on its free plan, and says it does not charge for it. If that puts people off, a later version could replace Access with its own email-link login, which needs a way to send email.
 
-The button first gives a **demo**: made-up bookings, wiped every night, with an open staff page that hides whatever visitors type. Going live is one setting, `DEMO_MODE`. From then on the system **stays shut until steps 4 and 5 are done**: no public bookings without Turnstile, and no staff page without a verified Access sign-in. The staff page shows what is missing. Once a staff login exists it is always required, even if demo mode is switched back on.
+The button first gives a **demo**: made-up bookings, wiped every night, with an open staff page that hides whatever visitors type. Going live is one setting, `DEMO_MODE`. From then on the system **stays shut until steps 4 and 5 are done and the venue's privacy details are filled in**: no public bookings without Turnstile, and no staff page without a verified Access sign-in. The staff page shows what is missing. Once a staff login exists it is always required, even if demo mode is switched back on.
 
 The deploy button requires the starter repository to be public and does not deploy several Workers together, so everything stays in one Worker. Use Wrangler configuration rather than the newer `cf` format, because only Wrangler projects get prompts for keys during setup.
 
@@ -260,7 +260,7 @@ All of these live in `venue/`.
 
 1. **Choose a party size, date and time.** The next 14 days, showing how full each one is. Fixed sittings read "19:00, 28 of 44 seats taken"; flexible venues show a row of start times.
 2. **Choose a table.** The floor plan for that time, with nearby times one tap away. A table is free only if it is free for the whole stay. Tables are free, taken or too small/large for the party, shown by label and pattern as well as colour. When a party needs a join, the tables are drawn as one long table with a + between them. Tapping the +, either table or the pair's button above the plan picks both. The plan is the main view; a link underneath shows the same choices as a list.
-3. **Enter details.** Name, phone, optional email and notes, with a 10-minute countdown. Choosing a different table swaps the hold in one step, so the guest never loses the first table unless the second is secured.
+3. **Enter details.** Name, phone, optional email, notes and allergies, with a 10-minute countdown. Allergies need a tick to agree. Choosing a different table swaps the hold in one step, so the guest never loses the first table unless the second is secured.
 4. **Confirmed.** A short reference such as `K7QF2M`, a private link to view or cancel, and an "Add to calendar" file containing that link.
 
 Until texts or emails are connected, the calendar file and private link are the guest's only record, so this page must push them to save one. Staff can look up a booking by name or phone if they lose it.
@@ -351,7 +351,8 @@ The tests run the real Worker against a local D1 database, with simultaneous req
 | `POST /api/bookings/ID/simulate-payment` | Demo only: stands in for the payment result |
 | `POST /api/stripe/webhook` | Payment result: not built yet |
 | `GET /api/status` | What is set up, and whether booking is open |
-| `/api/staff/*` | Day list, add, move, block, mark seated or no-show |
+| `POST /api/bookings/ID/forget-allergies` | The guest takes back their agreement |
+| `/api/staff/*` | Day list, search, add, move, block, mark seated or no-show, correct or erase details |
 
 Guest booking routes require the secret from the private link. It sits after the `#` in the URL, so it stays out of server logs. The short reference is only for quoting to staff and never grants access.
 
@@ -413,9 +414,12 @@ Each business has its own allowance, so one venue's traffic never affects anothe
 ## Security and privacy
 
 - Turnstile, per-IP rate limiting and the per-phone limit deter someone from booking out a room. Without phone verification, a determined person can still use fake numbers; deposits are the strongest fix.
-- Collect only name, phone, optional email and notes. The nightly job clears these 30 days after the visit and keeps anonymous counts.
-- Guest data stays in each business's own Cloudflare account and nobody else holds it. The business is responsible for it under UK GDPR. A template privacy notice is at `/privacy`, with a link to the regulator's (ICO) guidance.
-- Notes may contain allergies, which can count as health data. Show them only to staff and mention them in the privacy notice, as the template does.
+- Collect only name, phone, and optional email, notes and allergies. The nightly job erases these 30 days after the visit. It also replaces the booking's ID and reference and clears the link's hash and the payment ID, because the guest's link, calendar or card could otherwise lead back to them. Only counts are left.
+- Cloudflare keeps copies of the database for 7 days on the free plan and 30 on the paid one, so erased details last that much longer there. The privacy notice says so.
+- Staff can correct details, and erase them once a booking is finished.
+- Guest data stays in each business's own Cloudflare account and nobody else holds it. The business is responsible for it under UK GDPR. The privacy notice at `/privacy` is filled in from `privacy` in the settings, and a real venue stays shut without it. `SETUP.md` lists what the owner has to do.
+- Allergies are health data, so they have their own box. They are saved only if the guest ticks to agree, along with when they did, and guests can remove them from their private link. Guests may still type them in the notes, which are shown only to staff.
+- Requests are not logged, because the logs would hold visitors' internet addresses. Staff searches are sent in the request body, not the address. Errors are still logged.
 - D1 can be restored to any point in the last 7 days on the free plan. Staff should also print or save the evening's list before service, in case the internet fails.
 
 ## What is next
