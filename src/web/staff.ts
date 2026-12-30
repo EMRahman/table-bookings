@@ -94,7 +94,7 @@ function card(b: StaffBooking, showDate = false): HTMLElement {
         el("strong", {}, b.status === "blocked" ? (b.name ?? (b.unit === "*" ? "Closed" : "Blocked")) : (b.name ?? (b.status === "held" ? "Someone is booking" : "Details erased"))),
         el("span", {}, [showDate && formatDate(b.date, "short"), `${formatTime(b.start)}–${formatTime(b.end)}`, b.party > 0 && `${b.party} ${b.party === 1 ? "guest" : "guests"}`, b.status !== "blocked" && !b.erased && b.ref].filter(Boolean).join(" · "))),
       el("span", { class: "badge" }, b.needsTable ? "Needs a table" : STATUS[b.status] ?? b.status)),
-    b.phone && el("p", { class: "contact" }, b.phone.startsWith("+") ? el("a", { href: `tel:${b.phone}` }, b.phone) : b.phone, b.email ? ` · ${b.email}` : ""),
+    (b.phone || b.email) && el("p", { class: "contact" }, b.phone?.startsWith("+") ? el("a", { href: `tel:${b.phone}` }, b.phone) : b.phone, b.phone && b.email && " · ", b.email),
     b.allergies && el("p", { class: "allergy" }, `Allergies: ${b.allergies}`),
     b.notes && el("p", { class: "note-text" }, b.notes),
     paid && el("p", { class: `paid is-${b.depositStatus}` }, paid),
