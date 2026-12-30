@@ -3,7 +3,8 @@
   "name": "table-bookings",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true },
+  // Errors are logged, but not each request: those would record visitors' internet addresses.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
 
   // Turns venue/ and src/web/ into dist/. Runs before every dev, deploy and preview.
   "build": {

@@ -13,11 +13,11 @@ This is a table booking system for one venue. The person asking usually runs the
 - **Never put guest details, passwords or keys in the repository.**
 - Propose changes as a pull request with a short summary, such as "44 to 52 seats from 1 May; two new tables, 16 and 17".
 
-**Same-day changes belong on the staff page, not here:** a broken table, closing tonight, a walk-in.
+**Same-day changes belong on the staff page, not here:** a broken table, closing tonight, a walk-in. So do requests to correct or erase a guest's details.
 
 ## The files
 
-- `venue/settings.json`: hours, length of stay, booking rules, closed dates, deposits, look. Every field is described in `schema/settings.json`.
+- `venue/settings.json`: hours, length of stay, booking rules, closed dates, deposits, look, and who is responsible for guests' details. Every field is described in `schema/settings.json`.
 - `venue/layouts/*.json`: tables, joins and positions. Described in `schema/layout.json`.
 
 Things that are easy to get wrong:
@@ -48,4 +48,4 @@ It covers every booking on those dates. It comes off the bill, and is kept if th
 
 ## Developing the system itself
 
-`npm run dev`, `npm test`, `npm run typecheck`. `src/shared/rules.ts` runs in the browser and the Worker, so change rules there only. Every database write is in `src/worker/store.ts`, and the primary key on `table_claims` is what prevents double bookings: never work around it. Never edit a migration that has been deployed. Add a new file and list it in `src/worker/schema.ts`.
+`npm run dev`, `npm test`, `npm run typecheck`. `src/shared/rules.ts` runs in the browser and the Worker, so change rules there only. Every database write is in `src/worker/store.ts`, and the primary key on `table_claims` is what prevents double bookings: never work around it. Never put guest details in an address or a log. A new column that holds guest details must be added to `NO_DETAILS` in `store.ts`, or it will never be erased. Never edit a migration that has been deployed. Add a new file and list it in `src/worker/schema.ts`.

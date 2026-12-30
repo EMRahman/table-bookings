@@ -1,6 +1,7 @@
 import { createExecutionContext, createScheduledController, env, waitOnExecutionContext } from "cloudflare:test";
 import { vi } from "vitest";
 import worker from "../../src/worker/index.ts";
+import { venue } from "../../src/generated/venue.ts";
 import type { Env } from "../../src/worker/env.ts";
 import { forgetPrepared, prepareDatabase } from "../../src/worker/schema.ts";
 
@@ -8,6 +9,10 @@ export const ORIGIN = "https://book.example.com";
 export const db = (env as unknown as Env).DB!;
 export const demo = env as unknown as Env;
 export const live: Env = { ...demo, DEMO_MODE: "false", TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret", ACCESS_TEAM_DOMAIN: "https://team.cloudflareaccess.com", ACCESS_AUD: "aud" };
+
+/** The example venue has none, because a real venue must give its own. */
+export const PRIVACY = { legalName: "Test Ltd", address: "1 High Street", email: "privacy@test.example" };
+venue.settings.privacy = PRIVACY;
 
 /** Thursday 14 January 2027, 12:00 in London. Friday has no deposit; Saturday does. */
 export const NOON = Date.parse("2027-01-14T12:00:00Z");

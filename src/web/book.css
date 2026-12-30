@@ -54,6 +54,7 @@ summary { cursor: pointer; padding: 8px 0; }
 .clock.is-short { color: var(--warn); font-weight: 700; }
 #form { display: grid; gap: 16px; margin-top: 20px; }
 #form label span { display: block; font-weight: 600; margin-bottom: 4px; }
+#form .tick span { font-weight: 400; margin: 0; }
 #form small { color: var(--soft); font-size: 15px; font-weight: 400; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 0 0 18px; }
 .facts dt { color: var(--soft); }

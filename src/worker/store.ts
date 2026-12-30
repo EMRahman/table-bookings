@@ -23,6 +23,9 @@ export interface Row {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  /** Health data: kept only with the guest's agreement, given at allergies_ok_at. */
+  allergies: string | null;
+  allergies_ok_at: number | null;
   deposit_minor: number;
   deposit_status: DepositStatus;
   payment_id: string | null;
@@ -87,6 +90,7 @@ export interface NewBooking {
   name?: string | null;
   phone?: string | null;
   notes?: string | null;
+  allergies?: string | null;
   demo: boolean;
   /** Checked inside the transaction, so simultaneous bookings cannot slip past it. */
   arrivalCap?: number | null;
@@ -116,13 +120,13 @@ export async function createBooking(db: D1Database, b: NewBooking, now: number):
     batch.push(
       // Inserts nothing when closed or full. The claims below then point at a booking that
       // does not exist, which breaks the foreign key and undoes the whole batch.
-      db.prepare(`INSERT INTO bookings (id, ref, token_hash, service_date, start_min, end_min, unit_id, party_size, status, expires_at, name, phone, notes, demo, created_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      db.prepare(`INSERT INTO bookings (id, ref, token_hash, service_date, start_min, end_min, unit_id, party_size, status, expires_at, name, phone, notes, allergies, allergies_ok_at, demo, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE ${NOT_CLOSED}
         AND (? IS NULL OR ? + (SELECT COALESCE(SUM(party_size), 0) FROM bookings
              WHERE service_date = ? AND start_min >= ? AND start_min < ? AND ${ACTIVE}) <= ?) RETURNING id`)
         .bind(b.id, newRef(), b.tokenHash, b.date, b.start, b.end, b.unit, b.party, b.status, b.expiresAt,
-          b.name ?? null, b.phone ?? null, b.notes ?? null, b.demo ? 1 : 0, now,
+          b.name ?? null, b.phone ?? null, b.notes ?? null, b.allergies ?? null, b.allergies ? now : null, b.demo ? 1 : 0, now,
           b.date, b.end, b.start,
           cap, b.party, b.date, slot, slot + 30, now, cap),
       db.prepare(`INSERT INTO table_claims (service_date, table_id, block, booking_id, expires_at)
@@ -155,6 +159,8 @@ export interface GuestDetails {
   phone: string;
   email: string | null;
   notes: string | null;
+  /** Set only when the guest has agreed to us using it. */
+  allergies: string | null;
 }
 
 const UNDER_LIMIT = `(? IS NULL OR (SELECT COUNT(*) FROM bookings o WHERE o.phone = ? AND o.id <> bookings.id
@@ -170,9 +176,9 @@ const underLimit = (phone: string, max: number | null, now: number, local: Venue
  */
 export async function confirmHold(db: D1Database, id: string, tokenHash: string, g: GuestDetails, maxPerPhone: number | null, now: number, local: VenueNow): Promise<boolean> {
   const [updated] = await db.batch([
-    db.prepare(`UPDATE bookings SET status = 'confirmed', expires_at = NULL, name = ?, phone = ?, email = ?, notes = ?
+    db.prepare(`UPDATE bookings SET status = 'confirmed', expires_at = NULL, name = ?, phone = ?, email = ?, notes = ?, allergies = ?, allergies_ok_at = ?
       WHERE id = ? AND token_hash = ? AND status = 'held' AND expires_at > ? AND ${UNDER_LIMIT} RETURNING id`)
-      .bind(g.name, g.phone, g.email, g.notes, id, tokenHash, now, ...underLimit(g.phone, maxPerPhone, now, local)),
+      .bind(g.name, g.phone, g.email, g.notes, g.allergies, g.allergies ? now : null, id, tokenHash, now, ...underLimit(g.phone, maxPerPhone, now, local)),
     releaseExpiry(db, id),
   ]);
   return updated!.results.length === 1;
@@ -185,9 +191,9 @@ const releaseExpiry = (db: D1Database, id: string) =>
 export async function awaitPayment(db: D1Database, id: string, tokenHash: string, g: GuestDetails, depositMinor: number, maxPerPhone: number | null, now: number, local: VenueNow): Promise<boolean> {
   const until = now + PAYMENT_HOLD_MS;
   const [updated] = await db.batch([
-    db.prepare(`UPDATE bookings SET expires_at = ?, name = ?, phone = ?, email = ?, notes = ?, deposit_minor = ?, deposit_status = 'due'
+    db.prepare(`UPDATE bookings SET expires_at = ?, name = ?, phone = ?, email = ?, notes = ?, allergies = ?, allergies_ok_at = ?, deposit_minor = ?, deposit_status = 'due'
       WHERE id = ? AND token_hash = ? AND status = 'held' AND expires_at > ? AND ${UNDER_LIMIT} RETURNING id`)
-      .bind(until, g.name, g.phone, g.email, g.notes, depositMinor, id, tokenHash, now, ...underLimit(g.phone, maxPerPhone, now, local)),
+      .bind(until, g.name, g.phone, g.email, g.notes, g.allergies, g.allergies ? now : null, depositMinor, id, tokenHash, now, ...underLimit(g.phone, maxPerPhone, now, local)),
     db.prepare("UPDATE table_claims SET expires_at = ? WHERE booking_id = ? AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = 'held' AND expires_at = ?)").bind(until, id, id, until),
   ]);
   return updated!.results.length === 1;
@@ -252,6 +258,41 @@ export async function setSeated(db: D1Database, id: string, from: "confirmed" | 
   return done.results.length === 1;
 }
 
+/** Corrects what we hold about a guest. The time they agreed stays the same if the allergies did. */
+export async function saveDetails(db: D1Database, id: string, g: Omit<GuestDetails, "phone"> & { phone: string | null }, now: number): Promise<boolean> {
+  const done = await db.prepare(`UPDATE bookings SET name = ?1, phone = ?2, email = ?3, notes = ?4, allergies = ?5,
+      allergies_ok_at = CASE WHEN ?5 IS NULL THEN NULL WHEN allergies = ?5 THEN allergies_ok_at ELSE ?6 END
+    WHERE id = ?7 AND status NOT IN ('blocked','held','expired') AND token_hash <> '' RETURNING id`)
+    .bind(g.name, g.phone, g.email, g.notes, g.allergies, now, id).all();
+  return done.results.length === 1;
+}
+
+/** The guest takes back their agreement. */
+export async function forgetAllergies(db: D1Database, id: string, tokenHash: string): Promise<void> {
+  await db.prepare("UPDATE bookings SET allergies = NULL, allergies_ok_at = NULL WHERE id = ? AND token_hash = ?").bind(id, tokenHash).run();
+}
+
+const NO_DETAILS = "name = NULL, phone = NULL, email = NULL, notes = NULL, allergies = NULL, allergies_ok_at = NULL";
+
+/**
+ * Leaves only counts. The ID is in the guest's private link and calendar, they were told the
+ * reference, and the payment ID leads to their card, so all of them go as well. An empty
+ * token_hash marks a row as erased. Its table claims must be gone first.
+ */
+const ERASE = `${NO_DETAILS}, payment_id = NULL, token_hash = '', id = lower(hex(randomblob(16))), ref = lower(hex(randomblob(16)))`;
+
+export const isErased = (row: Row) => row.token_hash === "";
+
+/** Erases one finished booking now, because the guest asked. */
+export async function eraseBooking(db: D1Database, id: string, today: string): Promise<boolean> {
+  const finished = "status <> 'blocked' AND token_hash <> '' AND (status IN ('completed','no_show','cancelled') OR service_date < ?)";
+  const [, erased] = await db.batch([
+    db.prepare(`DELETE FROM table_claims WHERE booking_id IN (SELECT id FROM bookings WHERE id = ? AND ${finished})`).bind(id, today),
+    db.prepare(`UPDATE bookings SET ${ERASE} WHERE id = ? AND ${finished} RETURNING status`).bind(id, today),
+  ]);
+  return erased!.results.length === 1;
+}
+
 export async function purgeDemo(db: D1Database): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM table_claims WHERE booking_id IN (SELECT id FROM bookings WHERE demo = 1)"),
@@ -280,9 +321,10 @@ export async function addMadeUp(db: D1Database, bookings: MadeUpBooking[], depos
 /** Nightly: lapsed holds, old locks, and guest details past their keep-by date. */
 export async function cleanUp(db: D1Database, today: string, eraseBefore: string, now: number): Promise<void> {
   await db.batch([
-    db.prepare("UPDATE bookings SET status = 'expired', name = NULL, phone = NULL, email = NULL, notes = NULL WHERE (status = 'held' AND expires_at <= ?) OR (status = 'expired' AND phone IS NOT NULL)").bind(now),
+    db.prepare(`UPDATE bookings SET status = 'expired', ${NO_DETAILS} WHERE (status = 'held' AND expires_at <= ?) OR (status = 'expired' AND phone IS NOT NULL)`).bind(now),
     db.prepare("DELETE FROM table_claims WHERE service_date < ? OR expires_at <= ?").bind(today, now),
-    db.prepare(`UPDATE bookings SET name = NULL, phone = NULL, email = NULL, notes = NULL
-      WHERE service_date < ? AND (name IS NOT NULL OR phone IS NOT NULL OR email IS NOT NULL OR notes IS NOT NULL)`).bind(eraseBefore),
+    // Normally none are left by now, but a single one would stop the erasing.
+    db.prepare("DELETE FROM table_claims WHERE booking_id IN (SELECT id FROM bookings WHERE service_date < ? AND token_hash <> '')").bind(eraseBefore),
+    db.prepare(`UPDATE bookings SET ${ERASE} WHERE service_date < ? AND token_hash <> ''`).bind(eraseBefore),
   ]);
 }

@@ -52,7 +52,7 @@ summary { cursor: pointer; padding: 6px 0; }
 #panel form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 #panel form > :is(p, .actions, .tick) { grid-column: 1 / -1; margin: 0; }
 #panel label span { display: block; font-size: 15px; font-weight: 600; }
-.tick { display: flex; gap: 8px; align-items: center; }
+.allergy { font-weight: 600; }
 .is-taken .top { fill: #cfd4d9; }
 .is-seated:not(.is-selected) .top { fill: var(--ink); }
 .is-seated:not(.is-selected) :is(.name, .note) { fill: #fff; stroke: none; }

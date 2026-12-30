@@ -294,7 +294,8 @@ function lost(message: string): void {
 
 async function submit(): Promise<void> {
   const h = held!;
-  const input = Object.fromEntries(new FormData($("form") as HTMLFormElement)) as Record<string, string>;
+  const typed = Object.fromEntries(new FormData($("form") as HTMLFormElement)) as Record<string, string>;
+  const input = { ...typed, allergiesOk: typed.allergiesOk === "on" };
   const deposit = depositFor(settings, h.date, h.party);
   try {
     if (deposit && !site.preview) {
@@ -314,7 +315,7 @@ async function submit(): Promise<void> {
     $("done").querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   } catch (error) {
     if (error instanceof ApiError && error.code === "expired") return lost(error.message);
-    if (error instanceof ApiError && ["name", "phone", "email"].includes(error.code)) $(error.code).focus();
+    if (error instanceof ApiError && ["name", "phone", "email", "allergies"].includes(error.code)) $(error.code).focus();
     throw error;
   }
 }
@@ -327,8 +328,18 @@ async function run(work: () => Promise<void>): Promise<void> {
   }
 }
 
+/** Asks for agreement only once there are allergies to agree to. */
+function askAboutAllergies(): void {
+  const none = !($("allergies") as HTMLTextAreaElement).value.trim();
+  const tick = $("allergies-agree").querySelector("input")!;
+  $("allergies-agree").hidden = none;
+  tick.required = !none;
+  if (none) tick.checked = false;
+}
+
 async function boot(): Promise<void> {
   watchHeight();
+  $("allergies").addEventListener("input", askAboutAllergies);
   $("continue").addEventListener("click", () => void busy($("continue") as HTMLButtonElement, $("problem"), holdTable));
   $("keep").addEventListener("click", () => showDetails());
   $("change").addEventListener("click", () => {

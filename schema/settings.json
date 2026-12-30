@@ -74,6 +74,15 @@
       }
     },
     "keepDetailsDays": { "type": "integer", "minimum": 1, "maximum": 365, "description": "Guest details are erased this many days after the visit. Default 30" },
+    "privacy": {
+      "type": "object", "additionalProperties": false, "required": ["legalName", "address", "email"],
+      "description": "Who is responsible for guests' details, shown on the privacy notice. A real venue cannot take bookings without it",
+      "properties": {
+        "legalName": { "type": "string", "minLength": 1, "maxLength": 120, "description": "The business's legal name, such as Example Restaurant Ltd" },
+        "address": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 200, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", "description": "An email address the venue reads, such as privacy@your-venue.co.uk" }
+      }
+    },
     "depositRefundHours": { "type": "integer", "minimum": 0, "maximum": 336, "description": "Guests who cancel at least this many hours before get their deposit back. Default 24" },
     "deposits": {
       "type": "array",

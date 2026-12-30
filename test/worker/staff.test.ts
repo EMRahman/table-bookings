@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { book, call, claims, db, demo, emptyDiary, FRI, guest, hold, live, NOON, ORIGIN, SAT, setClock, statusOf } from "./helpers.ts";
+import { book, call, claims, confirm, db, demo, emptyDiary, FRI, guest, hold, live, NOON, ORIGIN, SAT, setClock, statusOf } from "./helpers.ts";
 
 beforeEach(async () => { setClock(); await emptyDiary(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+const search = (q: string) => call("/api/staff/search", { body: { q } });
 const status = (id: string, to: string) => call(`/api/staff/bookings/${id}/status`, { body: { status: to } });
 const paidSaturday = async () => {
   const h = await hold({ date: SAT });
@@ -39,7 +40,7 @@ describe("who can open the staff page", () => {
     await book({}, 7);
     const text = JSON.stringify((await call(`/api/staff/day/${FRI}`)).body);
     expect(text).not.toMatch(/Guest 7|900007/);
-    expect((await call("/api/staff/search?q=900007")).body.bookings).toEqual([]);
+    expect((await search("900007")).body.bookings).toEqual([]);
   });
   it("refuses requests sent from another website", async () => {
     const b = await book();
@@ -139,9 +140,89 @@ describe("running the day", () => {
     const { results } = await db.prepare("SELECT name, phone, ref FROM bookings WHERE demo = 1 LIMIT 1").all<{ name: string; phone: string; ref: string }>();
     const one = results[0]!;
     for (const q of [one.name.toLowerCase(), one.phone, `0${one.phone.slice(3)}`, one.phone.slice(-6), one.ref.toLowerCase()]) {
-      const found = await call(`/api/staff/search?q=${encodeURIComponent(q)}`);
+      const found = await search(q);
       expect(found.body.bookings.some((b: { ref: string }) => b.ref === one.ref), q).toBe(true);
     }
-    expect((await call("/api/staff/search?q=%25%25")).body.bookings).toEqual([]);
+    expect((await search("%%")).body.bookings).toEqual([]);
+  });
+});
+
+describe("guests' rights over their details", () => {
+  /** A real venue with someone signed in. */
+  const signedIn = async () => {
+    const { publicKey, privateKey } = await generateKeyPair("RS256");
+    vi.stubGlobal("fetch", async () => Response.json({ keys: [{ ...(await exportJWK(publicKey)), kid: "k", alg: "RS256" }] }));
+    // A new team name each time, because the Worker remembers each team's keys.
+    const team = `https://${crypto.randomUUID()}.cloudflareaccess.com`;
+    const jwt = await new SignJWT({}).setProtectedHeader({ alg: "RS256", kid: "k" }).setAudience("aud").setIssuer(team).setExpirationTime(NOON / 1000 + 600).sign(privateKey);
+    return (path: string, body: unknown) => call(path, { body, env: { ...live, ACCESS_TEAM_DOMAIN: team }, headers: { "Cf-Access-Jwt-Assertion": jwt } });
+  };
+  /** Marked as real, so going live does not clear it away. */
+  const realBooking = async (who: Record<string, unknown> = guest()) => {
+    const h = await hold();
+    const { body } = await confirm(h, who);
+    await db.prepare("UPDATE bookings SET demo = 0 WHERE id = ?").bind(h.body.id).run();
+    return { id: h.body.id as string, secret: h.body.secret as string, ref: body.booking.ref as string };
+  };
+  const row = (id: string) => db.prepare("SELECT * FROM bookings WHERE id = ?").bind(id).first<Record<string, unknown>>();
+
+  it("corrects details, and asks again only when the allergies change", async () => {
+    const b = await realBooking({ ...guest(), allergies: "Nuts", allergiesOk: true });
+    const staff = await signedIn();
+    const save = (over: Record<string, unknown>) => staff(`/api/staff/bookings/${b.id}/details`, { name: "Ana", phone: "07700 900555", email: "ana@example.com", notes: "", allergies: "Nuts", ...over });
+    setClock(NOON + 60_000);
+    expect((await save({})).body.booking).toMatchObject({ name: "Ana", phone: "+447700900555", email: "ana@example.com", notes: null, allergies: "Nuts" });
+    expect((await row(b.id))!.allergies_ok_at).toBe(NOON);
+    expect((await save({ allergies: "Nuts, milk" })).body.error.code).toBe("allergies");
+    expect((await save({ allergies: "Nuts, milk", allergiesOk: true })).status).toBe(200);
+    expect((await row(b.id))!.allergies_ok_at).toBe(NOON + 60_000);
+    expect((await save({ allergies: "" })).status).toBe(200);
+    expect(await row(b.id)).toMatchObject({ allergies: null, allergies_ok_at: null });
+    expect((await save({ name: "" })).body.error.code).toBe("name");
+    expect((await save({ email: "nope" })).body.error.code).toBe("email");
+    expect((await staff("/api/staff/search", { q: "ANA@example" })).body.bookings).toHaveLength(1);
+  });
+  it("erases a finished booking for good, but not one still to come", async () => {
+    const b = await realBooking({ ...guest(), email: "a@example.com", allergies: "Nuts", allergiesOk: true });
+    const staff = await signedIn();
+    const erase = () => staff(`/api/staff/bookings/${b.id}/erase`, {});
+    expect((await erase()).body.error.code).toBe("not_finished");
+    expect((await row(b.id))!.name).toBe("Guest 1");
+    expect(await claims()).toBe(16);
+    await staff(`/api/staff/bookings/${b.id}/status`, { status: "completed" });
+    expect((await erase()).body).toEqual({ erased: true });
+    const { results } = await db.prepare("SELECT * FROM bookings").all();
+    expect(results).toHaveLength(1);
+    expect(JSON.stringify(results)).not.toMatch(/Guest 1|7700|example\.com|Nuts/);
+    expect(JSON.stringify(results)).not.toContain(b.id);
+    expect(JSON.stringify(results)).not.toContain(b.ref);
+    expect((await call(`/api/bookings/${b.id}`, { secret: b.secret })).status).toBe(404);
+    // Nothing can be written back onto it.
+    const id = (results[0] as { id: string }).id;
+    for (const [action, body] of [["details", { name: "X" }], ["status", { status: "seated" }], ["erase", {}]] as const) {
+      expect((await staff(`/api/staff/bookings/${id}/${action}`, body)).body.error.code).toBe("erased");
+    }
+  });
+  it("erases a past booking that nobody marked as finished", async () => {
+    const b = await realBooking();
+    setClock(NOON + 2 * 86_400_000);
+    const done = await call(`/api/staff/bookings/${b.id}/erase`, { body: {} });
+    expect(done.body).toEqual({ erased: true });
+    expect(await claims()).toBe(0);
+    expect(await row(b.id)).toBeNull();
+  });
+  it("notes allergies for a phone booking only if the guest agreed", async () => {
+    const add = (allergiesOk?: boolean) => call("/api/staff/bookings", { body: { date: FRI, start: 1140, unit: "1", party: 2, name: "Bo", allergies: "Milk", allergiesOk } });
+    expect((await add()).body.error.code).toBe("allergies");
+    const { body } = await add(true);
+    expect(await row(body.id)).toMatchObject({ allergies: "Milk", allergies_ok_at: NOON });
+  });
+  it("does not let visitors to the open demo write details for others to read", async () => {
+    const b = await book();
+    expect((await call(`/api/staff/bookings/${b.id}/details`, { body: { name: "Rude" } })).body.error.code).toBe("demo");
+    expect((await row(b.id))!.name).toBe("Guest 1");
+  });
+  it("no longer takes a search in the address, where it could be logged", async () => {
+    expect((await call("/api/staff/search?q=Guest")).status).toBe(404);
   });
 });

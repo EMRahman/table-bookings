@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { venue } from "../../src/generated/venue.ts";
 import { createBooking, hash } from "../../src/worker/store.ts";
-import { book, call, claims, confirm, db, demo, emptyDiary, FRI, guest, hold, live, nightly, NOON, SAT, setClock, statusOf } from "./helpers.ts";
+import { book, call, claims, confirm, db, demo, emptyDiary, FRI, guest, hold, live, nightly, NOON, PRIVACY, SAT, setClock, statusOf } from "./helpers.ts";
 
 beforeEach(async () => { setClock(); await emptyDiary(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -137,6 +138,42 @@ describe("confirming and cancelling", () => {
   });
 });
 
+describe("allergies", () => {
+  const saved = (id: string) => db.prepare("SELECT allergies, allergies_ok_at FROM bookings WHERE id = ?").bind(id).first();
+  it("are saved only if the guest agrees, with the time they did", async () => {
+    const h = await hold();
+    for (const allergiesOk of [undefined, false, "on"]) {
+      expect((await confirm(h, { ...guest(), allergies: "Nuts", allergiesOk })).body.error.code).toBe("allergies");
+    }
+    expect(await saved(h.body.id)).toEqual({ allergies: null, allergies_ok_at: null });
+    const done = await confirm(h, { ...guest(), allergies: "Nuts", allergiesOk: true });
+    expect(done.body.booking.hasAllergies).toBe(true);
+    expect(JSON.stringify(done.body)).not.toContain("Nuts");
+    expect(await saved(h.body.id)).toEqual({ allergies: "Nuts", allergies_ok_at: NOON });
+  });
+  it("are kept through a deposit payment too", async () => {
+    const h = await hold({ date: SAT });
+    const pay = (allergiesOk: boolean) => call(`/api/bookings/${h.body.id}/checkout`, { body: { ...guest(), allergies: "Nuts", allergiesOk }, secret: h.body.secret });
+    expect((await pay(false)).body.error.code).toBe("allergies");
+    expect((await pay(true)).status).toBe(200);
+    expect(await saved(h.body.id)).toEqual({ allergies: "Nuts", allergies_ok_at: NOON });
+  });
+  it("records no agreement when there is nothing to agree to", async () => {
+    const h = await hold();
+    await confirm(h, { ...guest(), allergies: " ", allergiesOk: true });
+    expect(await saved(h.body.id)).toEqual({ allergies: null, allergies_ok_at: null });
+  });
+  it("can be taken back by the guest, and by nobody else", async () => {
+    const h = await hold();
+    await confirm(h, { ...guest(), allergies: "Nuts", allergiesOk: true });
+    const forget = (secret: string) => call(`/api/bookings/${h.body.id}/forget-allergies`, { body: {}, secret });
+    expect((await forget("wrong-secret-here")).status).toBe(404);
+    expect(await saved(h.body.id)).toMatchObject({ allergies: "Nuts" });
+    expect((await forget(h.body.secret)).body.booking).toMatchObject({ hasAllergies: false, status: "confirmed" });
+    expect(await saved(h.body.id)).toEqual({ allergies: null, allergies_ok_at: null });
+  });
+});
+
 describe("race-day deposits", () => {
   const onSaturday = async () => {
     const h = await hold({ date: SAT });
@@ -220,6 +257,14 @@ describe("demo, preview and real venues", () => {
     const half = { ...live, ACCESS_AUD: undefined };
     expect((await call("/api/status", { env: half })).body).toMatchObject({ bookingsOpen: false, missing: ["access"] });
     expect((await hold({}, half)).body.error.code).toBe("not_open");
+    venue.settings.privacy = undefined;
+    try {
+      expect((await call("/api/status", { env: live })).body).toMatchObject({ bookingsOpen: false, missing: ["privacy"] });
+      expect((await hold({}, live)).body.error.code).toBe("not_open");
+      expect((await call("/api/status")).body.bookingsOpen).toBe(true); // the demo does not need them
+    } finally {
+      venue.settings.privacy = PRIVACY;
+    }
     expect((await call("/api/status", { env: { ...demo, DEMO_MODE: "TRUE" } })).body.demo).toBe(false);
   });
   it("asks for the bot check on a real venue", async () => {
@@ -248,17 +293,30 @@ describe("demo, preview and real venues", () => {
 });
 
 describe("the nightly job", () => {
+  it("finishes erasing rows that an earlier version only half erased", async () => {
+    const b = await book();
+    await db.prepare("UPDATE bookings SET name = NULL, phone = NULL, demo = 0, service_date = '2026-11-01' WHERE id = ?").bind(b.id).run();
+    await nightly(live);
+    expect(await db.prepare("SELECT id FROM bookings WHERE id = ? OR ref = ?").bind(b.id, b.body.booking.ref).first()).toBeNull();
+  });
   it("erases guest details after 30 days but keeps the counts", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ success: true }));
     const h = await hold({ turnstile: "good" }, live);
-    await confirm(h, { ...guest(), email: "a@example.com", notes: "Nut allergy" }, live);
-    const row = () => db.prepare("SELECT name, phone, email, notes, party_size FROM bookings WHERE id = ?").bind(h.body.id).first();
+    const { body } = await confirm(h, { ...guest(), email: "a@example.com", notes: "Window", allergies: "Nuts", allergiesOk: true }, live);
+    const row = () => db.prepare("SELECT * FROM bookings").first<Record<string, unknown>>();
     setClock(Date.parse("2027-02-14T04:00:00Z")); // 30 days later
     await nightly(live);
-    expect(await row()).toMatchObject({ name: "Guest 1", notes: "Nut allergy" });
+    expect(await row()).toMatchObject({ name: "Guest 1", notes: "Window", allergies: "Nuts" });
     expect(await claims()).toBe(0);
     setClock(Date.parse("2027-02-15T04:00:00Z"));
     await nightly(live);
-    expect(await row()).toEqual({ name: null, phone: null, email: null, notes: null, party_size: 8 });
+    const left = (await row())!;
+    expect(left).toMatchObject({ name: null, phone: null, email: null, notes: null, allergies: null, allergies_ok_at: null, payment_id: null, token_hash: "", party_size: 8, unit_id: "11+12", status: "confirmed" });
+    // The guest's link and calendar hold these, so nothing may still match them.
+    expect(left.id).not.toBe(h.body.id);
+    expect(left.ref).not.toBe(body.booking.ref);
+    expect((await call(`/api/bookings/${h.body.id}`, { secret: h.body.secret, env: live })).status).toBe(404);
+    await nightly(live);
+    expect(await row()).toEqual(left); // erased once, then left alone
   });
 });

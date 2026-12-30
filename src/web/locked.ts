@@ -5,6 +5,7 @@ const STEPS = {
   database: "Database: the Worker has no D1 database attached.",
   turnstile: "Bot protection: add TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY.",
   access: "Staff login: turn on Cloudflare Access, then add ACCESS_TEAM_DOMAIN and ACCESS_AUD.",
+  privacy: "Privacy notice: add the venue's legal name, address and email under \"privacy\" in venue/settings.json.",
 };
 
 const status = await api<SiteStatus>("/api/status");

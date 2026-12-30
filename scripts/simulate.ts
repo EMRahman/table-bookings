@@ -142,7 +142,7 @@ async function simulate(dir: string): Promise<{ lines: string[]; failures: strin
       }
       if (chance(0.08)) return count("walked away");
       const phone = pick(phones);
-      const who = { name: `Guest ${i}`, phone, notes: chance(0.1) ? "Nut allergy" : "" };
+      const who = { name: `Guest ${i}`, phone, ...(chance(0.1) ? { allergies: "Nuts", allergiesOk: true } : {}) };
       const deposit = depositFor(settings, day.date, party);
       let done: Reply;
       if (deposit) {

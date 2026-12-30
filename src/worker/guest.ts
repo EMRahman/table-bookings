@@ -9,7 +9,7 @@ import { dayAvailability, daySummaries } from "./diary.ts";
 import { notify } from "./notify.ts";
 import { paymentsWork, refund, startPayment } from "./payments.ts";
 import { requireHuman } from "./turnstile.ts";
-import { awaitPayment, closeBooking, confirmHold, createBooking, depositPaid, getBooking, hash, HOLD_MS, newSecret, type GuestDetails, type Row } from "./store.ts";
+import { awaitPayment, closeBooking, confirmHold, createBooking, depositPaid, forgetAllergies, getBooking, hash, HOLD_MS, newSecret, type GuestDetails, type Row } from "./store.ts";
 
 const { settings } = venue;
 const PREVIEW_ID = "preview";
@@ -19,6 +19,7 @@ export function siteStatus(env: Env): SiteStatus {
   if (!env.DB) missing.push("database");
   if (!hasTurnstile(env)) missing.push("turnstile");
   if (!hasAccess(env)) missing.push("access");
+  if (!settings.privacy) missing.push("privacy");
   return {
     demo: isDemo(env),
     preview: !env.DB && isDemo(env),
@@ -32,7 +33,7 @@ export function siteStatus(env: Env): SiteStatus {
 
 export const guestView = (b: Row): GuestBooking => ({
   id: b.id, ref: b.ref, date: b.service_date, start: b.start_min, end: b.end_min, unit: b.unit_id,
-  party: b.party_size, status: b.status, name: b.name, depositMinor: b.deposit_minor, depositStatus: b.deposit_status,
+  party: b.party_size, status: b.status, name: b.name, hasAllergies: !!b.allergies, depositMinor: b.deposit_minor, depositStatus: b.deposit_status,
 });
 
 const clientIp = (request: Request) => request.headers.get("CF-Connecting-IP") ?? "unknown";
@@ -104,14 +105,27 @@ async function hold(request: Request, env: Env, now: number): Promise<Response> 
   return json({ id, secret, start, end, expiresAt }, 201);
 }
 
+export function emailFrom(body: Record<string, unknown>): string | null {
+  const email = text(body, "email", 200);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Problem(400, "email", "Please check the email address, or leave it empty.");
+  return email;
+}
+
+/** Allergies are health data, so nothing is saved unless the guest agreed. `agreed` is what they already agreed to. */
+export function allergiesFrom(body: Record<string, unknown>, refusal: string, agreed: string | null = null): string | null {
+  const allergies = text(body, "allergies", 300);
+  if (allergies && allergies !== agreed && body.allergiesOk !== true) throw new Problem(400, "allergies", refusal);
+  return allergies;
+}
+
 function details(body: Record<string, unknown>): GuestDetails {
   const name = text(body, "name", 80);
   if (!name) throw new Problem(400, "name", "Please enter your name.");
   const phone = normalisePhone(text(body, "phone", 40) ?? "", settings.phoneCountryCode);
   if (!phone) throw new Problem(400, "phone", "Please enter a full phone number, such as 07700 900123.");
-  const email = text(body, "email", 200);
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Problem(400, "email", "Please check the email address, or leave it empty.");
-  return { name, phone, email, notes: text(body, "notes", 500) };
+  const email = emailFrom(body);
+  const allergies = allergiesFrom(body, "Please tick the box so we may use your allergy details, or leave them out and tell us by phone.");
+  return { name, phone, email, notes: text(body, "notes", 500), allergies };
 }
 
 /** Explains why a hold could not be confirmed. */
@@ -148,7 +162,7 @@ async function previewBooking(request: Request, guest: GuestDetails): Promise<Re
   if (!isDate(date)) throw new Problem(400, "bad_request", "Please choose a date.");
   const booking: GuestBooking = {
     id: PREVIEW_ID, ref: "SAMPLE", date, start, end: start + stayFor(settings, party), unit: text(b, "unit", 60) ?? "", party,
-    status: "confirmed", name: guest.name, depositMinor: 0, depositStatus: "none",
+    status: "confirmed", name: guest.name, hasAllergies: false, depositMinor: 0, depositStatus: "none",
   };
   return json({ booking, messages: [] });
 }
@@ -191,6 +205,14 @@ async function cancel(request: Request, env: Env, id: string, now: number): Prom
   return json({ booking: guestView(saved), messages });
 }
 
+/** Taking agreement back has to be as easy as giving it, so it needs no phone call. */
+async function dropAllergies(request: Request, env: Env, id: string): Promise<Response> {
+  await limit(env, request);
+  const { tokenHash, db } = await ownBooking(env, request, id);
+  await forgetAllergies(db, id, tokenHash);
+  return json({ booking: guestView((await getBooking(db, id))!) });
+}
+
 export async function guestApi(request: Request, env: Env, path: string, now: number): Promise<Response | null> {
   const url = new URL(request.url);
   const local = venueNow(settings.timezone, now);
@@ -220,8 +242,8 @@ export async function guestApi(request: Request, env: Env, path: string, now: nu
   }
   if (request.method !== "POST") return null;
   if (path === "/api/holds") return hold(request, env, now);
-  const action = /^\/api\/bookings\/([\w-]+)\/(confirm|checkout|simulate-payment|cancel)$/.exec(path);
+  const action = /^\/api\/bookings\/([\w-]+)\/(confirm|checkout|simulate-payment|cancel|forget-allergies)$/.exec(path);
   if (!action) return null;
-  const run = { confirm, checkout, "simulate-payment": simulatePayment, cancel }[action[2] as "confirm" | "checkout" | "simulate-payment" | "cancel"];
+  const run = { confirm, checkout, "simulate-payment": simulatePayment, cancel, "forget-allergies": dropAllergies }[action[2] as "confirm" | "checkout" | "simulate-payment" | "cancel" | "forget-allergies"];
   return run(request, env, action[1]!, now);
 }
